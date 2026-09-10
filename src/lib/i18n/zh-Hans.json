@@ -543,6 +543,7 @@
       },
         "meta": {
           "branch": "分支",
+          "localRepository": "本地仓库",
           "created": "创建于",
           "updated": "更新于",
           "messages": "消息数",

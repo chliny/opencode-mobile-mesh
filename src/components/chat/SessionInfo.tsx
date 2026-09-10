@@ -55,18 +55,18 @@ export function SessionInfo({
   client,
 }: Props) {
   const { t } = useTranslation()
-  const [branch, setBranch] = useState<string | null>(null)
+  const [vcs, setVcs] = useState<{ branch?: string } | null>(null)
 
   useEffect(() => {
     if (!visible || !client) {
-      setBranch(null)
+      setVcs(null)
       return
     }
     let active = true
     client.vcs.status().then((status) => {
-      if (active) setBranch(status.branch || null)
+      if (active) setVcs(status)
     }).catch(() => {
-      if (active) setBranch(null)
+      if (active) setVcs(null)
     })
     return () => {
       active = false
@@ -171,7 +171,7 @@ export function SessionInfo({
 
       {/* Session metadata */}
       <View style={s.meta}>
-        {branch && <MetaItem icon="git-branch-outline" label={t("chat.sessionInfo.meta.branch")} value={branch} isDark={isDark} />}
+        {vcs && <MetaItem icon="git-branch-outline" label={t("chat.sessionInfo.meta.branch")} value={vcs.branch || t("chat.sessionInfo.meta.localRepository")} isDark={isDark} />}
         {created && (
           <MetaItem icon="time-outline" label={t("chat.sessionInfo.meta.created")} value={formatTime(created, t)} isDark={isDark} />
         )}

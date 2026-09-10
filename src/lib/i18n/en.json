@@ -543,6 +543,7 @@
       },
         "meta": {
           "branch": "Branch",
+          "localRepository": "Local repository",
           "created": "Created",
           "updated": "Updated",
           "messages": "Messages",
