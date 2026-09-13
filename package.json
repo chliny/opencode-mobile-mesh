@@ -38,6 +38,7 @@
     "expo-store-review": "~9.0.9",
     "i18next": "^26.3.6",
     "posthog-react-native": "^4.57.0",
+    "prismjs": "^1.30.0",
     "react": "19.1.4",
     "react-i18next": "^17.0.10",
     "react-native": "0.81.6",
@@ -52,6 +53,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@types/prismjs": "^1.26.6",
     "@types/react": "~19.1.10",
     "typescript": "~5.9.2"
   },
