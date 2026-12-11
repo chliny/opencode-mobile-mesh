@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { useConnections } from "./connections"
 import { useSessions, abortedSessions } from "./sessions"
+import { useTerminal } from "./terminal"
 import { send as notify } from "../lib/notifications"
 import { sanitizeBody } from "../lib/notify-format"
 import { statusFromPart } from "../lib/status-labels"
@@ -406,10 +407,22 @@ export const useEvents = create<EventsState>((set, get) => ({
             resyncedAfterReconnect = true
             void resyncBusySessions()
             void refreshAllPending()
+            // The open transcript can be stale after a reconnect (events were
+            // missed while the stream was down); refresh it too, guarded by
+            // expectedSessionID so a session switch mid-fetch wins.
+            const openID = useSessions.getState().currentSession?.id
+            if (openID) void useSessions.getState().refreshMessages({ expectedSessionID: openID, silent: true })
           }
 
           // Liveness-only: no session payload to dispatch.
           if (type === SSE_LIVENESS_EVENT_TYPE) continue
+
+          // Terminal output changed: the terminal screen owns its socket, but
+          // the profile/session list comes from the server.
+          if (type.startsWith("pty.")) {
+            void useTerminal.getState().load()
+            continue
+          }
 
           // Oversize drop (#331 §5): the payload was discarded unparsed;
           // reconcile from server truth instead of dispatching.
@@ -647,6 +660,7 @@ export const useEvents = create<EventsState>((set, get) => ({
                   "A tool needs your approval",
                 ),
                 sessionId: req.sessionID,
+                notifyWhenActive: true,
                 dedupeKey: `perm-${req.id}`,
                 dedupeCooldownMs: 60_000,
               })
@@ -683,6 +697,7 @@ export const useEvents = create<EventsState>((set, get) => ({
                 title: req.questions?.[0]?.header || "Input needed",
                 body: sanitizeBody(req.questions?.[0]?.question, "The assistant has a question"),
                 sessionId: req.sessionID,
+                notifyWhenActive: true,
                 dedupeKey: `question-${req.id}`,
                 dedupeCooldownMs: 60_000,
               })
@@ -827,7 +842,7 @@ AppState.addEventListener("change", (state) => {
 // event cannot open a second stream. expo-network is an Expo SDK module, so
 // no @react-native-community/netinfo dependency is needed.
 let wasNetworkConnected: boolean | null = null
-Network.addNetworkStateListener((state) => {
+Network.addNetworkStateListener((state: Network.NetworkStateEvent) => {
   const isConnected = state.isConnected ?? false
   const regained = wasNetworkConnected === false && isConnected
   wasNetworkConnected = isConnected

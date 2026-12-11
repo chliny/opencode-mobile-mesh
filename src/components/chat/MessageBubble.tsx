@@ -52,10 +52,8 @@ interface Props {
   // message id so it survives FlatList cell recycling (issue #320).
   activityExpanded?: boolean
   onToggleActivity?: (messageID: string) => void
-  // Fork extras: in-bubble review of the files changed by this message, and
-  // the legacy long-press action hook (kept for callers that still pass it).
+  // Fork extra: in-bubble review of the files changed by this message.
   reviewDiffs?: FileDiff[]
-  onLongPress?: (messageID: string) => void
 }
 
 // TODO: Replace with streamdown-rn once React 19 types PR lands - it has
@@ -450,7 +448,6 @@ export const MessageBubble = memo(
     if (prev.message !== next.message) return false
     if (prev.isDark !== next.isDark) return false
     if (prev.reviewDiffs !== next.reviewDiffs) return false
-    if (prev.onLongPress !== next.onLongPress) return false
     if (prev.showTimestamp !== next.showTimestamp) return false
     if (prev.timestampLocale !== next.timestampLocale) return false
     if (prev.onSelectText !== next.onSelectText) return false

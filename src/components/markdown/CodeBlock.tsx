@@ -172,12 +172,11 @@ export const CodeBlock = memo(function CodeBlock({ code, language, copyMarker }:
   // (2,000 chars) and a multi-line token split there only loses the
   // continuation's color, never content.
   const renderedRows = useMemo(() => {
-    const windowed = code
+    const rows = code
       .split("\n")
       .slice(0, visibleLines)
-      .flatMap((line, idx) => chunkText(line).map((chunk, chunkIdx) => ({ chunk, idx, chunkIdx })))
-      .slice(0, MAX_INITIAL_LINES * windows)
-    return windowed.map((row) => ({ ...row, content: highlighted(row.chunk, language, isDark).content }))
+      .flatMap((line, idx) => chunkText(line).map((chunk, chunkIdx) => ({ chunk: chunk.length > 0 ? chunk : " ", idx, chunkIdx })))
+    return rows.slice(0, MAX_INITIAL_LINES * windows).map((row) => ({ ...row, content: highlighted(row.chunk, language, isDark).content }))
   }, [code, language, isDark, visibleLines, windows])
 
   const copy = async () => {
@@ -209,7 +208,7 @@ export const CodeBlock = memo(function CodeBlock({ code, language, copyMarker }:
           // so the line still folds inside the block. The gutter repeats the
           // line number only on the first chunk row of a line.
           <View key={`${idx}-${chunkIdx}`} style={styles.codeRow}>
-            <Text style={[styles.lineNumbers, isDark && styles.lineNumbersDark]} selectable={false}>
+            <Text style={[styles.lineNumbers, isDark && styles.lineNumbersDark]}>
               {chunkIdx === 0 ? String(idx + 1) : ""}
             </Text>
             <Text style={[styles.code, isDark && styles.codeDark]} selectable={sel.selectable}>

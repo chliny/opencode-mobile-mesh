@@ -117,6 +117,9 @@ Module._load = function (req: string, parent?: Module, isMain?: boolean) {
   if (req === "expo-clipboard") return { setStringAsync: async (s: string) => void copied.push(s) }
   if (req === "react-native-svg" || req.endsWith("react-native-svg")) return svgStub
   if (req === "@expo/vector-icons") return { Ionicons: stubComponent("Ionicons") }
+  // ContentViewerButton (a fork extra imported by CodeBlock) pulls expo-router;
+  // the published package ships untranspiled JSX, so stub the hook here.
+  if (req === "expo-router") return { useRouter: () => ({ push: () => undefined }) }
   const resolved = resolveTsSibling(req, parent)
   if (resolved && (resolved.endsWith(".tsx") || resolved.endsWith(".ts"))) return loadTsModule(resolved)
   return origLoad.call(this, req, parent, isMain)

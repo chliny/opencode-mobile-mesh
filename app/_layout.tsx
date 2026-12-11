@@ -139,7 +139,7 @@ function RootLayout() {
       // window because a stale live flag otherwise suppresses resume repair.
       const forceRestart = Boolean(
         active?.zerotier &&
-          ((events.transport === "idle" && !events.attemptInFlight) || backgroundedFor >= LIVENESS_TIMEOUT_MS),
+          (events.transport === "idle" || backgroundedFor >= LIVENESS_TIMEOUT_MS),
       )
       refreshRoute(forceRestart)
     })
@@ -215,7 +215,9 @@ function RootLayout() {
     const sub = AppState.addEventListener("change", (next) => {
       if (next !== "active") return
       const events = useEvents.getState()
-      if (!shouldReconnectOnResume(events)) return
+      // EventsState exposes the transport, not the internal attempt flag:
+      // "connecting" is exactly the in-flight attempt.
+      if (!shouldReconnectOnResume({ transport: events.transport, attemptInFlight: events.transport === "connecting" })) return
       if (useConnections.getState().routeStatus === "checking") return
       if (!useConnections.getState().client) return
       events.connect()

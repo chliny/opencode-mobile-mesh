@@ -15,7 +15,6 @@ import {
   InteractionManager,
   ToastAndroid,
   useWindowDimensions,
-  type AlertButton,
   type CellRendererProps,
   type LayoutChangeEvent,
   type NativeSyntheticEvent,
@@ -42,7 +41,6 @@ import {
   VariantPicker,
   ImageAttachments,
   SessionInfo,
-  SelectableTextModal,
   FileMentionPopover,
   FileContextChips,
   ForkMessageSheet,
@@ -183,7 +181,6 @@ export default function SessionScreen() {
   const timestampLocale = resolveLocale(locale, deviceLocaleTags())
 
   const flatListRef = useRef<FlatList<Row>>(null)
-  const scrollOffsetRef = useRef(0)
   const previousSignatureRef = useRef<string | null>(null)
   const followFrameRef = useRef<number | null>(null)
   const modelSheetRef = useRef<BottomSheet>(null)
@@ -276,6 +273,9 @@ export default function SessionScreen() {
   const removeFileContext = useSessions((s) => s.removeFileContext)
   const clearFileContexts = useSessions((s) => s.clearFileContexts)
   const redoRevert = useSessions((s) => s.redoRevert)
+  const setDraft = useSessions((s) => s.setDraft)
+  const clearDraft = useSessions((s) => s.clearDraft)
+  const createSession = useSessions((s) => s.createSession)
   // Error banner for this session. events.ts tracks errors for every session
   // (including children the user never opened), so read it there.
   const sessionError = useEvents((s) => (id ? s.sessionErrors[id] : undefined))
@@ -474,7 +474,6 @@ export default function SessionScreen() {
 
   // Selectable text modal — keeps assistant text out of the nested FlatList
   // where RN Android selectable conflicts with virtualized scrolling.
-  const [selectableText, setSelectableText] = useState<string | null>(null)
   const [forkOpen, setForkOpen] = useState(false)
 
   // Voice input — transcript appends to the text input on completion
@@ -588,11 +587,13 @@ export default function SessionScreen() {
   // minted fresh row objects for the whole transcript, defeating cell
   // bail-outs and feeding VirtualizedList's window-update cascade.
   const messageData = useMemo(
-    () =>
-      buildMessageRows(messages || [], parts, rowCache, (msg) =>
+    () => {
+      if (!transcriptBound) return []
+      return buildMessageRows(messages || [], parts, rowCache, (msg) =>
         !revertMessageID || msg.id.startsWith("temp-") || msg.id < revertMessageID,
-      ),
-    [messages, parts, revertMessageID, rowCache],
+      )
+    },
+    [messages, parts, revertMessageID, rowCache, transcriptBound],
   )
 
   // Messages still in the active timeline (a staged revert hides the ones at
@@ -792,8 +793,7 @@ export default function SessionScreen() {
   // Tracks the latest composer text without pulling `input` into startEditFlow's
   // deps — kept as a plain ref assignment (not state) so the callback stays
   // referentially stable across keystrokes for MessageBubble's memo comparator.
-  const inputRef = useRef(input)
-  inputRef.current = input
+  // (The ref itself is declared with the composer state above.)
 
   const applyRevertResult = useCallback((result: Awaited<ReturnType<typeof revertToMessage>>) => {
     if (!result.ok) {
@@ -843,16 +843,6 @@ export default function SessionScreen() {
       .catch((error) => Alert.alert(t("session.alerts.forkTitle"), error instanceof Error ? error.message : t("session.alerts.commandFailedMessage")))
   }, [currentSession, router, sessionClient, t])
 
-  const undoSession = useCallback(async () => {
-    const visible = messages.filter((message) => message.role === "user" && !isCompactionMessage(parts[message.id] || []))
-    const boundary = currentSession?.revert?.messageID
-    const index = boundary ? visible.findIndex((message) => message.id === boundary) : visible.length
-    const target = visible[index - 1]
-    if (!target) return
-    const result = await revertToMessage(target.id)
-    applyRevertResult(result)
-  }, [applyRevertResult, currentSession?.revert?.messageID, messages, revertToMessage])
-
   const redoSession = useCallback(async () => {
     if (!currentSession?.revert?.messageID) return
     await redoRevert()
@@ -891,69 +881,6 @@ export default function SessionScreen() {
     }
   }, [currentSession, sessionClient, t])
 
-  // Stable across renders (reads fresh state via getState() rather than
-  // closing over props) so MessageBubble's custom memo comparator can bail
-  // safely without risking a stale handler.
-  const handleMessageLongPress = useCallback((messageID: string) => {
-    const state = useSessions.getState()
-    const message = (state.messages || []).find((m) => m.id === messageID)
-    const messageParts = (state.parts && state.parts[messageID]) || []
-    const isUser = message?.role === "user" && !isCompactionMessage(messageParts)
-    const copyable = hasCopyableText(messageParts)
-    const copyText = extractCopyText(messageParts)
-
-    const actions: AlertButton[] = []
-
-    if (copyable) {
-      actions.push({
-        text: t("session.actions.copyMessage"),
-        onPress: async () => {
-          await Clipboard.setStringAsync(copyText)
-        },
-      })
-      actions.push({
-        text: t("session.actions.selectText"),
-        onPress: () => {
-          setSelectableText(copyText)
-        },
-      })
-    }
-
-    if (isUser) {
-      actions.push({
-        text: t("session.actions.editMessage"),
-        onPress: () => {
-          const doRevert = async () => {
-            const result = await useSessions.getState().revertToMessage(messageID)
-            applyRevertResult(result)
-          }
-          // Editing overwrites the composer — don't silently clobber an
-          // in-progress unsent draft.
-          if (inputRef.current.trim()) {
-            Alert.alert(
-              t("session.alerts.replaceDraftTitle"),
-              t("session.alerts.replaceDraftMessage"),
-              [
-                { text: t("common.cancel"), style: "cancel" },
-                { text: t("session.actions.replace"), style: "destructive", onPress: doRevert },
-              ],
-              { cancelable: false },
-            )
-            return
-          }
-          doRevert()
-        },
-      })
-    }
-
-    // No actions to show (e.g. tool-only assistant message) — skip the sheet.
-    if (actions.length === 0) return
-
-    Alert.alert(t("session.alerts.messageActionsTitle"), undefined, [
-      ...actions,
-      { text: t("common.cancel"), style: "cancel" },
-    ])
-  }, [applyRevertResult, t])
   // Full-screen selectable view: native text selection can't be trusted inside
   // FlatList rows on Android (react-native#46999), so selection happens in a
   // plain ScrollView outside the list. Reached from the assistant bubble's
@@ -1015,6 +942,17 @@ export default function SessionScreen() {
     },
     [applyRevertResult, t],
   )
+
+  // Undo the last user message by opening it for editing (the same single
+  // revert path as the Edit button, so a draft can't be silently clobbered).
+  const undoSession = useCallback(async () => {
+    const visible = messages.filter((message) => message.role === "user" && !isCompactionMessage(parts[message.id] || []))
+    const boundary = currentSession?.revert?.messageID
+    const index = boundary ? visible.findIndex((message) => message.id === boundary) : visible.length
+    const target = visible[index - 1]
+    if (!target) return
+    startEditFlow(target.id)
+  }, [currentSession?.revert?.messageID, messages, parts, startEditFlow])
 
   // Message actions live in the bubble header as buttons (Select text / Edit),
   // so there is no long-press action sheet here any more — holding a message
@@ -1735,7 +1673,6 @@ export default function SessionScreen() {
         showTimestamp={showMessageTimestamps}
         timestampLocale={timestampLocale}
         reviewDiffs={reviewDiffsForMessage(item.message, visibleMessages)}
-        onLongPress={handleMessageLongPress}
         onSelectText={openSelectTextSheet}
         onEdit={startEditFlow}
         droppedCount={droppedParts[item.message.id] ?? 0}
@@ -1748,7 +1685,7 @@ export default function SessionScreen() {
         onToggleActivity={toggleActivity}
       />
     ),
-    [isDark, showMessageTimestamps, timestampLocale, openSelectTextSheet, startEditFlow, droppedParts, couldntLoad, loadFullPart, loadWholeMessage, chatDisplayMode, expandedActivity, toggleActivity, visibleMessages, handleMessageLongPress],
+    [isDark, showMessageTimestamps, timestampLocale, openSelectTextSheet, startEditFlow, droppedParts, couldntLoad, loadFullPart, loadWholeMessage, chatDisplayMode, expandedActivity, toggleActivity, visibleMessages],
   )
 
   // Stable footer element: identity changes only when the loading state
@@ -2147,8 +2084,10 @@ export default function SessionScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={keyboardVerticalOffset(Platform.OS, insets.top)}
       >
+        <Animated.View style={[s.container, keyboardStyle]}>
         {/* Session info pulldown */}
-        <SessionInfo
+        {transcriptBound && (
+          <SessionInfo
           session={currentSession}
           messages={messages || []}
           providers={providers}
@@ -2167,6 +2106,7 @@ export default function SessionScreen() {
           onClose={() => setShowInfo(false)}
           historyLimited={historyLimited}
         />
+        )}
 
         {/* Full-screen selectable text (message action sheet -> "Select text") */}
         <MessageTextSheet visible={textSheet !== null} text={textSheet ?? ""} onClose={() => setTextSheet(null)} />
@@ -2492,7 +2432,6 @@ export default function SessionScreen() {
         )}
 
         {/* Agent/model toolbar */}
-        {/* Agent/model toolbar */}
         {transcriptBound && !isChildSession && (
           <View style={[s.toolbar, isDark && s.toolbarDark]}>
             <TouchableOpacity
@@ -2527,30 +2466,6 @@ export default function SessionScreen() {
                 <Ionicons name="flash-outline" size={14} color={variant ? "#8b5cf6" : isDark ? "#888888" : "#666666"} />
                 <Text style={[s.variantLabel, isDark && s.metaDark, variant && s.variantLabelActive]} numberOfLines={1}>
                   {variant ? boundForDisplay(variant.charAt(0).toUpperCase() + variant.slice(1), 200) : t("session.toolbar.auto")}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-              </Text>
-            </TouchableOpacity>
-
-            {currentModelVariants && Object.keys(currentModelVariants).length > 0 && (
-              <TouchableOpacity
-                style={[s.variantChip, isDark && s.variantChipDark, variant && s.variantChipActive]}
-                onPress={() => variantSheetRef.current?.expand()}
-                testID="variant-chip"
-              >
-                <Ionicons
-                  name="flash-outline"
-                  size={14}
-                  color={variant ? "#8b5cf6" : isDark ? "#888888" : "#666666"}
-                />
-                <Text
-                  style={[s.variantLabel, isDark && s.metaDark, variant && s.variantLabelActive]}
-                  numberOfLines={1}
-                >
-                  {variant ? variant.charAt(0).toUpperCase() + variant.slice(1) : t("session.toolbar.auto")}
                 </Text>
               </TouchableOpacity>
             )}
@@ -2656,12 +2571,6 @@ export default function SessionScreen() {
         onClose={() => setForkOpen(false)}
       />
 
-      {/* Selectable text modal for assistant copy */}
-      <SelectableTextModal
-        visible={selectableText !== null}
-        text={selectableText ?? ""}
-        onClose={() => setSelectableText(null)}
-      />
     </>
   )
 }
@@ -2916,12 +2825,6 @@ const s = StyleSheet.create({
   // child structure constant while reserving the slot's space.
   headerSlotHidden: { opacity: 0 },
 
-  bannerError: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#dc2626",
-  },
   bannerErrorText: { flex: 1 },
 
   // SSE reconnect/connected banner

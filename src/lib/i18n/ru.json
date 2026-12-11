@@ -7,7 +7,14 @@
     "retry": "Повторить",
     "save": "Сохранить",
     "close": "Закрыть",
-    "shareReport": "Поделиться отчётом"
+    "shareReport": "Поделиться отчётом",
+    "openBrowser": "Open browser",
+    "back": "Back",
+    "previous": "Previous",
+    "next": "Next",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done"
   },
   "settings": {
     "sections": {
@@ -16,7 +23,9 @@
       "notifications": "Уведомления",
       "display": "Отображение",
       "privacy": "Конфиденциальность",
-      "about": "О приложении"
+      "about": "О приложении",
+      "connection": "Connection",
+      "sessions": "Sessions"
     },
     "chat": {
       "display": {
@@ -102,6 +111,18 @@
       "privacyNotSavedMessage": "Отчёты об ошибках отключены для этой сессии, но ваш выбор не удалось сохранить. Попробуйте ещё раз.",
       "notificationsDisabledTitle": "Уведомления отключены",
       "notificationsDisabledMessage": "Включите уведомления для OpenCode в настройках устройства, чтобы получать оповещения."
+    },
+    "connection": {
+      "keepAlive": {
+        "label": "Keep VPN connection alive",
+        "description": "Keep embedded ZeroTier or Tailscale running while the app is in the background for faster recovery."
+      }
+    },
+    "sessions": {
+      "pageSizeLabel": "Sessions per project",
+      "pageSizeDescription": "Limit each project's session list so projects are easier to browse.",
+      "projectPageSizeLabel": "Projects per page",
+      "projectPageSizeDescription": "Choose how many projects to show on each list page."
     }
   },
   "session": {
@@ -157,7 +178,9 @@
       "selectText": "Выделить текст",
       "copyAll": "Копировать всё",
       "copy": "Копировать",
-      "copied": "Скопировано"
+      "copied": "Скопировано",
+      "copyMessage": "Copy message",
+      "selectHint": "Long-press and drag the handles to select text, then use the system copy option."
     },
     "alerts": {
       "messageActionsTitle": "Действия с сообщением",
@@ -184,7 +207,25 @@
       "imageFailedTitle": "Изображение не прикреплено",
       "imageFailedMessage": "Не удалось обработать одно или несколько изображений. Попробуйте другое фото.",
       "speechErrorTitle": "Ошибка голосового ввода",
-      "speechErrorMessage": "Не удалось использовать голосовой ввод. Проверьте разрешение на микрофон и попробуйте снова."
+      "speechErrorMessage": "Не удалось использовать голосовой ввод. Проверьте разрешение на микрофон и попробуйте снова.",
+      "speechErrorPermission": "Microphone access is denied. Allow OpenCode Mobile (Mesh Edition) to use the microphone in system settings and try again.",
+      "speechErrorNetwork": "Voice recognition encountered a network error. Check your connection and try again.",
+      "speechErrorService": "The system speech recognition service is unavailable or does not have permission to use the microphone. Enable a speech recognition service, allow it to use the microphone, and try again.",
+      "speechErrorAudio": "The microphone could not be started. Close other apps using the microphone and try again.",
+      "speechErrorBusy": "Voice recognition is already in use. Stop the current recognition session and try again.",
+      "speechErrorClient": "The speech recognition service could not be started. Restart the app and try again.",
+      "commandFailedTitle": "Command failed",
+      "commandFailedMessage": "Could not complete this command. Please try again.",
+      "newSessionFailedMessage": "Could not create a new session. Please check your connection and try again.",
+      "forkTitle": "Fork session",
+      "forkMessage": "Choose a user message to start the new session from.",
+      "forkEmptyMessage": "There are no user messages to fork from.",
+      "compactTitle": "Compact session",
+      "shareTitle": "Share session",
+      "shareCopiedMessage": "The share URL was copied to the clipboard.",
+      "shareFailedMessage": "Could not create a share URL.",
+      "unshareTitle": "Unshare session",
+      "unshareSuccessMessage": "The session is private again."
     },
     "partTruncated": "Обрезано — оригинал {{size}}. Середина этого содержимого не загружена.",
     "partTruncatedCopy": "Обрезано — оригинал {{size}}. Середина этого содержимого не загружена.",
@@ -199,7 +240,41 @@
     "toolOutputTruncated": "Вывод обрезан — оригинал {{size}}.",
     "partsDropped": "Частей этого сообщения не загружено: {{count}}.",
     "couldntLoadPart": "Не удалось загрузить эту часть. Возможно, она больше недоступна.",
-    "sheetTruncated": "Обрезано — остальная часть этого сообщения не загружена."
+    "sheetTruncated": "Обрезано — остальная часть этого сообщения не загружена.",
+    "commands": {
+      "fork": {
+        "title": "Fork Session",
+        "description": "Create a new session from a message"
+      },
+      "undo": {
+        "title": "Undo",
+        "description": "Revert the last message"
+      },
+      "redo": {
+        "title": "Redo",
+        "description": "Restore the last reverted message"
+      },
+      "compact": {
+        "title": "Compact Session",
+        "description": "Summarize the session to reduce context size"
+      },
+      "share": {
+        "title": "Share Session",
+        "description": "Create and copy a share URL"
+      },
+      "unshare": {
+        "title": "Unshare Session",
+        "description": "Make this session private again"
+      }
+    },
+    "child": {
+      "promptDisabled": "Subagent sessions cannot be prompted.",
+      "backToParent": "Main session"
+    },
+    "system": {
+      "compacted": "System",
+      "compactedDescription": "Context was automatically compacted"
+    }
   },
   "connection": {
     "shared": {
@@ -207,7 +282,9 @@
       "types": {
         "local": "Локальное",
         "tunnel": "Туннель",
-        "cloud": "Облако"
+        "cloud": "Облако",
+        "zerotier": "ZeroTier",
+        "tailscale": "Tailscale"
       },
       "name": "Название",
       "namePlaceholder": "Мой сервер",
@@ -275,7 +352,8 @@
       "alerts": {
         "enterIp": "Введите IP-адрес вашего компьютера",
         "connectionFailedMessage": "{{summary}}\n\nЦель: {{target}}\nОшибка: {{error}}"
-      }
+      },
+      "saveAnyway": "Save Anyway"
     },
     "edit": {
       "notFound": "Подключение не найдено",
@@ -292,6 +370,36 @@
         "deleteTitle": "Удалить подключение",
         "deleteMessage": "Вы уверены, что хотите удалить \"{{name}}\"?"
       }
+    },
+    "zerotier": {
+      "title": "Embedded ZeroTier",
+      "routeHint": "In ZeroTier mode, all traffic for this OpenCode server connection is forwarded through the embedded libzt relay. It never connects directly over the LAN and does not use Android's VPN slot.",
+      "networkId": "ZeroTier Network ID",
+      "httpHint": "Use a ZeroTier IP or a hostname that resolves to one, with http://. TCP traffic to the server always goes through libzt; HTTPS certificates cannot validate the localhost relay yet.",
+      "planet": "Custom Planet (Optional)",
+      "choosePlanet": "Choose planet file",
+      "replacePlanet": "Replace planet file",
+      "importPlanetBase64": "Paste Base64",
+      "planetBase64Placeholder": "Paste the output of: base64 -w 0 planet",
+      "decodePlanetBase64": "Decode and use planet",
+      "planetBase64Hint": "The Base64 text is stored locally with this connection so it remains visible and editable next time.",
+      "planetBase64Empty": "Paste the planet Base64 text first.",
+      "planetBase64Invalid": "The planet text is not valid standard Base64. Use the output of: base64 -w 0 planet",
+      "planetRenameHint": "Any filename and file type is supported. The app stores the imported file as planet in private storage.",
+      "useDefaultPlanet": "Use default ZeroTier planet",
+      "defaultPlanet": "Using the default ZeroTier planet.",
+      "selectedPlanet": "{{name}} · SHA-256 {{hash}}…",
+      "invalidTitle": "Invalid ZeroTier Configuration",
+      "importFailedTitle": "Couldn't Import Planet"
+    },
+    "tailscale": {
+      "title": "Embedded Tailscale",
+      "routeHint": "This connection runs an app-local tsnet node and forwards only this OpenCode connection through it. It does not create a system VPN or use Android's VPN slot.",
+      "httpHint": "Use a Tailscale IP or MagicDNS hostname with http://. TCP traffic to the server goes through the embedded relay; HTTPS certificates cannot validate the localhost relay yet.",
+      "loginTitle": "Sign in to Tailscale",
+      "loginMessage": "Finish signing in and approving this app-local Tailscale node in your browser. Return here and test the connection again.",
+      "hostname": "Tailnet Hostname (Optional)",
+      "invalidTitle": "Invalid Tailscale Configuration"
     }
   },
   "nav": {
@@ -299,7 +407,8 @@
     "connectionsTab": "Подключения",
     "settingsTab": "Настройки",
     "addConnectionTitle": "Добавить подключение",
-    "editConnectionTitle": "Изменить подключение"
+    "editConnectionTitle": "Изменить подключение",
+    "terminalTab": "Terminal"
   },
   "connectionsList": {
     "activeBadge": "Активно",
@@ -316,7 +425,9 @@
     "preferences": {
       "title": "Параметры",
       "pageSizeLabel": "Сообщений на страницу",
-      "pageSizeHint": "Сколько сообщений загружать при открытии сессии. Меньше — быстрее."
+      "pageSizeHint": "Сколько сообщений загружать при открытии сессии. Меньше — быстрее.",
+      "sessionPageSizeLabel": "Sessions per project",
+      "sessionPageSizeHint": "How many sessions to show for each project at a time."
     }
   },
   "sessionsList": {
@@ -365,7 +476,11 @@
     },
     "renameModal": {
       "title": "Переименовать сессию"
-    }
+    },
+    "pagination": {
+      "projects": "Projects"
+    },
+    "filesCount": "{{count}} files"
   },
   "notifications": {
     "categories": {
@@ -464,7 +579,9 @@
       "serverDefaultLabel": "По умолчанию на сервере",
       "browseLabel": "Обзор…",
       "recentProjectsLabel": "Недавние проекты",
-      "usesServerDir": "Используется рабочий каталог сервера"
+      "usesServerDir": "Используется рабочий каталог сервера",
+      "switchFailedTitle": "Unable to switch project",
+      "switchFailedMessage": "The directory is unavailable. Choose another directory."
     },
     "directoryBrowserSheet": {
       "noActiveConnection": "Нет активного подключения",
@@ -522,14 +639,18 @@
         "messages": "Сообщения",
         "changes": "Изменения",
         "shared": "Общий доступ",
-        "yes": "Да"
+        "yes": "Да",
+        "branch": "Branch",
+        "localRepository": "Local repository"
       },
       "time": {
         "justNow": "только что",
         "minutesAgo": "{{count}} мин назад",
         "hoursAgo": "{{count}} ч назад",
         "daysAgo": "{{count}} дн назад"
-      }
+      },
+      "open": "Show session information",
+      "loadAllMessages": "Load all messages"
     },
     "subagents": {
       "title": "Субагенты",
@@ -541,6 +662,16 @@
       "loadError": "Не удалось загрузить субагентов",
       "retry": "Повторить",
       "summary": "{{count}} субагентов · {{detail}}"
+    },
+    "reviewChanges": {
+      "title": "Changes in this task",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files"
+    },
+    "contentViewer": {
+      "open": "Open full screen",
+      "output": "Output",
+      "empty": "Content is no longer available"
     }
   },
   "demo": {
@@ -562,5 +693,40 @@
     "playBody": "Версия {{version}} выходит поэтапно. Play предложит обновление, когда очередь дойдёт до вашего аккаунта. У вас {{current}}.",
     "playAction": "Проверить в Play",
     "playRollingOut": "выходит поэтапно"
+  },
+  "files": {
+    "title": "Files",
+    "fileTitle": "File",
+    "tabs": {
+      "git": "Git Changes",
+      "turn": "Previous Turn Changes",
+      "branch": "Branch Changes",
+      "all": "All Files"
+    },
+    "status": {
+      "modified": "Modified",
+      "added": "Added",
+      "deleted": "Deleted"
+    },
+    "filter": "Filter files...",
+    "searching": "Searching files...",
+    "empty": "No files here",
+    "noChanges": "No changes",
+    "loadFailed": "Failed to load files",
+    "diffUnavailable": "Diff is not available for this file",
+    "binaryUnsupported": "Binary file preview is not supported yet",
+    "selectedLines": "Selected lines {{start}}-{{end}}",
+    "commentPlaceholder": "Comment on the selected lines...",
+    "addComment": "Add to message",
+    "commentAddedTitle": "Comment added",
+    "commentAddedMessage": "The selected code and comment will be included with your next message."
+  },
+  "terminal": {
+    "new": "New terminal",
+    "empty": "Create a terminal to start using the shell.",
+    "noConnection": "Connect to an OpenCode server to use the terminal.",
+    "inputPlaceholder": "Type a command or input",
+    "deleteTitle": "Close terminal",
+    "deleteMessage": "Close this terminal session?"
   }
 }

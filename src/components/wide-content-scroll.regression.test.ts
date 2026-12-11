@@ -31,7 +31,9 @@ test("CodeBlock wraps code to its card width", () => {
 })
 
 test("Markdown table cells shrink and wrap", () => {
-  const src = readComponent("markdown/Markdown.tsx")
+  // Tables moved from Markdown.tsx's own renderer to BoundedTable (#345);
+  // the wrapping cell layout is asserted where it now lives.
+  const src = readComponent("markdown/BoundedTable.tsx")
   assert.doesNotMatch(src, /WideScroll/)
   assert.match(src, /flex: 1, minWidth: 0/)
 })

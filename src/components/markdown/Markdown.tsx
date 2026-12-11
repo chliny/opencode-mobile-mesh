@@ -272,33 +272,6 @@ export class CustomRenderer extends Renderer {
     return this.plainText(text, [styles, { fontStyle: "normal", fontWeight: "normal" }])
   }
 
-  table(header: ReactNode[][], rows: ReactNode[][][], tableStyle?: ViewStyle, rowStyle?: ViewStyle, cellStyle?: ViewStyle): ReactNode {
-    return (
-      <View key={this.getKey()} style={{ marginVertical: 8 }}>
-        <View style={[tableStyle, { flexDirection: "column" }]}>
-            {header.map((cols, rowIdx) => (
-              <View key={`h-${rowIdx}`} style={[rowStyle, { flexDirection: "row" }]}>
-                {cols.map((cell, colIdx) => (
-                  <View key={`hc-${colIdx}`} style={[cellStyle, { flex: 1, minWidth: 0 }]}>
-                    {cell}
-                  </View>
-                ))}
-              </View>
-            ))}
-            {rows.map((cols, rowIdx) => (
-              <View key={`r-${rowIdx}`} style={[rowStyle, { flexDirection: "row" }]}>
-                {cols.map((cell, colIdx) => (
-                  <View key={`rc-${colIdx}`} style={[cellStyle, { flex: 1, minWidth: 0 }]}>
-                    {cell}
-                  </View>
-                ))}
-              </View>
-            ))}
-        </View>
-      </View>
-    )
-  }
-
   image(uri: string, alt?: string, style?: ImageStyle, title?: string): ReactNode {
     // .svg keeps the library's MDSvg — its fetch effect is already scoped
     // to [uri], so it does not loop.

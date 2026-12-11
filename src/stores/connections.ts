@@ -384,7 +384,6 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
         const password = await SecureStore.getItemAsync(`${PASSWORDS_PREFIX}${newActive.id}`)
         const auth = buildAuth(newActive.username, password)
-        const auth = buildAuth(newActive.username, password)
         if (newActive.zerotier || newActive.tailscale) {
           set({
             connections,

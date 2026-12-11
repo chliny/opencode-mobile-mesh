@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ComponentType, type Ref } from "react"
 import {
   View,
   Text,
@@ -30,6 +30,18 @@ import { buildAuth } from "../../src/lib/auth"
 import { AnalyticsEvent, track } from "../../src/lib/analytics"
 import { clearConnectionDraft, getConnectionDraft, setConnectionDraft } from "../../src/lib/connection-drafts"
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated"
+
+// react-native-webview@13.17 types the component as WebView<P = undefined>,
+// so its props intersect with `undefined` and resolve to `never`. Instantiate
+// it with the concrete props this screen uses instead.
+const WebViewCompat = WebView as unknown as ComponentType<{
+  ref?: Ref<WebView>
+  source: { uri: string }
+  injectedJavaScript?: string
+  onMessage?: (event: { nativeEvent: { data: string } }) => void
+  onLoadEnd?: (event: { nativeEvent: { title: string } }) => void
+  onNavigationStateChange?: (nav: { url: string }) => void
+}>
 
 const ADD_DRAFT_KEY = "new"
 
@@ -843,7 +855,7 @@ export default function AddConnectionScreen() {
         </TouchableOpacity>
       </View>
       {tailscaleLoginUrl ? (
-        <WebView
+        <WebViewCompat
           ref={tailscaleWebView}
           source={{ uri: tailscaleLoginUrl }}
           injectedJavaScript={`

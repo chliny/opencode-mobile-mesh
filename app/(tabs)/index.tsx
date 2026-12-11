@@ -109,7 +109,7 @@ type ListRow =
 // render and re-run VirtualizedList's window update; the session list
 // keeps the same stable shape as the transcript list.
 function rowKeyExtractor(row: ListRow): string {
-  return row.type === "header" ? `dir:${row.directory}` : row.session.id
+  return row.type === "header" ? `dir:${row.directory}` : row.type === "session-pager" ? `pager:${row.directory}` : row.session.id
 }
 
 function GroupHeader({
@@ -447,6 +447,14 @@ export default function SessionsScreen() {
     ({ item: row }: { item: ListRow }) =>
       row.type === "header" ? (
         <GroupHeader row={row} isDark={isDark} onToggle={() => toggleGroup(row.directory)} />
+      ) : row.type === "session-pager" ? (
+        <SessionPager
+          page={row.page}
+          pageCount={row.pageCount}
+          isDark={isDark}
+          onPrevious={() => setSessionPage(row.directory, row.page - 1)}
+          onNext={() => setSessionPage(row.directory, row.page + 1)}
+        />
       ) : (
         <SessionItem
           session={row.session}
@@ -455,7 +463,7 @@ export default function SessionsScreen() {
           onDelete={() => handleDelete(row.session)}
         />
       ),
-    [isDark, toggleGroup, handleRename, handleDelete],
+    [isDark, toggleGroup, handleRename, handleDelete, setSessionPage],
   )
 
   const onCreateSession = async () => {
@@ -710,29 +718,8 @@ export default function SessionsScreen() {
         )}
         <FlatList
           data={rows}
-          keyExtractor={(row) =>
-            row.type === "header" ? `dir:${row.directory}` : row.type === "session-pager" ? `pager:${row.directory}` : row.session.id
-          }
-          renderItem={({ item: row }) =>
-            row.type === "header" ? (
-              <GroupHeader row={row} isDark={isDark} onToggle={() => toggleGroup(row.directory)} />
-            ) : row.type === "session-pager" ? (
-              <SessionPager
-                page={row.page}
-                pageCount={row.pageCount}
-                isDark={isDark}
-                onPrevious={() => setSessionPage(row.directory, row.page - 1)}
-                onNext={() => setSessionPage(row.directory, row.page + 1)}
-              />
-            ) : (
-              <SessionItem
-                session={row.session}
-                isDark={isDark}
-                onRename={() => handleRename(row.session)}
-                onDelete={() => handleDelete(row.session)}
-              />
-            )
-          }
+          keyExtractor={rowKeyExtractor}
+          renderItem={renderRow}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={isDark ? "#ffffff" : "#0a0a0a"} />
           }
