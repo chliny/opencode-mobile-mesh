@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { memo, useMemo, useState, type ReactNode } from "react"
 import { View, Text, TouchableOpacity, StyleSheet, useColorScheme, Platform, ScrollView } from "react-native"
 import * as Clipboard from "expo-clipboard"
 import Prism, { type Token } from "prismjs"
@@ -32,13 +32,23 @@ interface Props {
 }
 
 const aliases: Record<string, string> = {
+  cjs: "javascript",
   console: "shell-session",
+  cxx: "cpp",
+  "c++": "cpp",
+  golang: "go",
   h: "markup",
+  htm: "markup",
   html: "markup",
   js: "javascript",
   jsx: "jsx",
+  json5: "json",
+  jsonc: "json",
+  kt: "kotlin",
+  mjs: "javascript",
   md: "markdown",
   mkdown: "markdown",
+  plaintext: "plain",
   py: "python",
   rb: "ruby",
   sh: "bash",
@@ -46,7 +56,9 @@ const aliases: Record<string, string> = {
   text: "plain",
   ts: "typescript",
   tsx: "tsx",
+  txt: "plain",
   yml: "yaml",
+  zsh: "bash",
 }
 
 const tokenColors: Record<string, string> = {
@@ -103,12 +115,18 @@ function renderContent(content: Token["content"], isDark: boolean): ReactNode {
   return renderContent(content.content, isDark)
 }
 
-export function CodeBlock({ code, language }: Props) {
+function Code({ code, language }: Props) {
   const isDark = useColorScheme() === "dark"
   const [copied, setCopied] = useState(false)
-  const highlightedCode = highlighted(code, language, isDark)
-  const lineCount = code.split("\n").length
-  const lineNumbers = Array.from({ length: lineCount }, (_, index) => String(index + 1)).join("\n")
+  // Prism tokenization plus the per-token <Text> tree is the expensive part of
+  // this component. Chat messages re-render on every streamed token, so keep
+  // the highlighted tree stable for an unchanged code/language/theme instead of
+  // rebuilding thousands of nodes per token.
+  const highlightedCode = useMemo(() => highlighted(code, language, isDark), [code, language, isDark])
+  const lineNumbers = useMemo(() => {
+    const lineCount = code.split("\n").length
+    return Array.from({ length: lineCount }, (_, index) => String(index + 1)).join("\n")
+  }, [code])
 
   const copy = async () => {
     try {
@@ -121,23 +139,28 @@ export function CodeBlock({ code, language }: Props) {
   return (
     <View style={[styles.container, isDark && styles.containerDark]}>
       <View style={[styles.header, isDark && styles.headerDark]}>
+        {/* Show the name the author wrote when Prism has no grammar for it. */}
         <Text style={[styles.language, isDark && styles.languageDark]}>{highlightedCode.name === "plain" ? language || "code" : highlightedCode.name}</Text>
         <TouchableOpacity onPress={copy} hitSlop={8}>
           <Text style={[styles.copyBtn, isDark && styles.copyBtnDark]}>{copied ? "Copied!" : "Copy"}</Text>
         </TouchableOpacity>
         <ContentViewerButton title={language || "code"} content={code} language={language} isDark={isDark} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.codeScroll}>
-        <View style={styles.codeRow}>
-          <Text style={[styles.lineNumbers, isDark && styles.lineNumbersDark]} selectable>{lineNumbers}</Text>
+      {/* Keep the gutter outside the horizontal scroller so line numbers stay
+          visible while long lines scroll. */}
+      <View style={styles.codeRow}>
+        <Text style={[styles.lineNumbers, isDark && styles.lineNumbersDark]} selectable>{lineNumbers}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator style={styles.codeScroll} contentContainerStyle={styles.codeContent}>
           <Text style={[styles.code, isDark && styles.codeDark]} selectable>
             {highlightedCode.content}
           </Text>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </View>
   )
 }
+
+export const CodeBlock = memo(Code)
 
 const styles = StyleSheet.create({
   container: {
@@ -178,11 +201,15 @@ const styles = StyleSheet.create({
     color: "#a78bfa",
   },
   codeScroll: {
-    padding: 12,
+    flex: 1,
+  },
+  codeContent: {
+    paddingRight: 12,
   },
   codeRow: {
     flexDirection: "row",
     alignItems: "flex-start",
+    padding: 12,
   },
   lineNumbers: {
     fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
