@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native"
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, AppState } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
 import type { Client, Message, Session } from "../../lib/sdk"
@@ -55,7 +55,7 @@ export function SessionInfo({
   client,
 }: Props) {
   const { t } = useTranslation()
-  const [vcs, setVcs] = useState<{ branch?: string } | null>(null)
+  const [vcs, setVcs] = useState<{ branch?: string; default_branch?: string } | null>(null)
 
   useEffect(() => {
     if (!visible || !client) {
@@ -63,13 +63,21 @@ export function SessionInfo({
       return
     }
     let active = true
-    client.vcs.status().then((status) => {
-      if (active) setVcs(status)
-    }).catch(() => {
-      if (active) setVcs(null)
-    })
+    // Reset for the new session/client before the first fetch so a previous
+    // session's branch cannot linger, then keep the last known value on
+    // transient failures instead of making the row flicker away.
+    setVcs(null)
+    const refresh = () => {
+      if (AppState.currentState !== "active") return
+      client.vcs.status().then((status) => {
+        if (active) setVcs(status)
+      }).catch(() => {})
+    }
+    refresh()
+    const timer = setInterval(refresh, 5_000)
     return () => {
       active = false
+      clearInterval(timer)
     }
   }, [client, session?.directory, session?.id, visible])
   // Match TUI: last assistant message tokens (context window), cumulative cost
@@ -171,7 +179,7 @@ export function SessionInfo({
 
       {/* Session metadata */}
       <View style={s.meta}>
-        {vcs && <MetaItem icon="git-branch-outline" label={t("chat.sessionInfo.meta.branch")} value={vcs.branch || t("chat.sessionInfo.meta.localRepository")} isDark={isDark} />}
+        {vcs && <MetaItem icon="git-branch-outline" label={t("chat.sessionInfo.meta.branch")} value={vcs.branch || vcs.default_branch || t("chat.sessionInfo.meta.localRepository")} isDark={isDark} />}
         {created && (
           <MetaItem icon="time-outline" label={t("chat.sessionInfo.meta.created")} value={formatTime(created, t)} isDark={isDark} />
         )}

@@ -231,6 +231,7 @@ export interface Project {
 
 export interface VcsStatus {
   branch?: string
+  default_branch?: string
 }
 
 export interface FileEntry {
