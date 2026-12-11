@@ -62,6 +62,9 @@ export interface Payload {
   // Approval prompts can arrive for a child/background session while the user
   // is still using the app. Unlike informational notifications, they must
   // remain visible in the system notification shade while the app is active.
+  // When the prompt belongs to the session already on screen this duplicates
+  // the in-app card on purpose: the shade copy is what survives if the user
+  // switches away before answering.
   notifyWhenActive?: boolean
   dedupeKey?: string
   dedupeCooldownMs?: number
