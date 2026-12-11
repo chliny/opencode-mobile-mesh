@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from "react"
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from "react-native"
+import { ActivityIndicator, AppState, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from "react-native"
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
 import { useTranslation } from "react-i18next"
 import type { FileDiff, FileEntry } from "../src/lib/sdk"
 import { groupDiffs } from "../src/lib/file-review"
-import { cacheDiffs, cacheVcsDiffs, clearCachedDiffs, clearCachedVcsDiffs, getCachedDiffs, getCachedVcsDiffs } from "../src/lib/session-file-cache"
+import { cacheDiffs, cacheVcsDiffs, clearCachedVcsDiffs, getCachedVcsDiffs } from "../src/lib/session-file-cache"
 import { cacheFileEntries, clearCachedFileEntries, getCachedFileEntries } from "../src/lib/file-tree-cache"
 import { turnDiffsFromMessages, turnSummaryRecorded } from "../src/lib/review-diffs"
 import { useConnections } from "../src/stores/connections"
@@ -37,12 +37,21 @@ export default function SessionFilesScreen() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestID = useRef(0)
+  // Mirrors `loading` so background callbacks can skip overlapping requests
+  // without re-subscribing the interval on every state change.
+  const loadingRef = useRef(false)
 
-  const load = useCallback(async () => {
+  // `silent` marks the background poll: it must not blank the list with the
+  // blocking spinner, must not clobber a visible error, and must not invalidate
+  // an in-flight foreground request.
+  const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!api || !id) return
-    const currentRequest = ++requestID.current
-    setLoading(true)
-    setError(null)
+    const currentRequest = silent ? requestID.current : ++requestID.current
+    if (!silent) {
+      loadingRef.current = true
+      setLoading(true)
+      setError(null)
+    }
     try {
       if (mode === "all") {
         const cached = getCachedFileEntries(directory, path)
@@ -71,14 +80,13 @@ export default function SessionFilesScreen() {
       if (mode === "git" || mode === "branch") {
         const shared = getCachedVcsDiffs(directory, mode)
         if (shared) {
-          cacheDiffs(directory, id, mode, shared)
+          if (currentRequest !== requestID.current) return
           setDiffs(shared)
           return
         }
         const value = await api.vcs.diff({ mode, context: 10 })
         if (currentRequest !== requestID.current) return
         cacheVcsDiffs(directory, mode, value)
-        cacheDiffs(directory, id, mode, value)
         setDiffs(value)
         return
       }
@@ -90,24 +98,34 @@ export default function SessionFilesScreen() {
       if (value.length > 0 || turnSummaryRecorded(infos)) cacheDiffs(directory, id, mode, value)
       setDiffs(value)
     } catch (err) {
-      if (currentRequest !== requestID.current) return
+      // A failed background poll must not replace the list with an error screen.
+      if (silent || currentRequest !== requestID.current) return
       setError(err instanceof Error ? err.message : t("files.loadFailed"))
     } finally {
-      if (currentRequest === requestID.current) setLoading(false)
+      if (!silent) {
+        loadingRef.current = false
+        if (currentRequest === requestID.current) setLoading(false)
+      }
     }
   }, [api, directory, id, mode, path, t])
 
-  const refresh = useCallback(() => {
-    if (mode === "all") clearCachedFileEntries(directory)
-    else if (id) {
-      clearCachedDiffs(directory, id, mode)
-      if (mode === "git" || mode === "branch") clearCachedVcsDiffs(directory)
+  const refresh = useCallback((options: { silent?: boolean } = {}) => {
+    if (!options.silent) {
+      if (mode === "all") clearCachedFileEntries(directory)
+      else if (id) {
+        if (mode === "git" || mode === "branch") clearCachedVcsDiffs(directory)
+      }
     }
-    void load()
+    void load(options)
   }, [directory, id, load, mode])
 
   useFocusEffect(useCallback(() => {
     refresh()
+    const timer = setInterval(() => {
+      if (AppState.currentState !== "active" || loadingRef.current) return
+      refresh({ silent: true })
+    }, 15_000)
+    return () => clearInterval(timer)
   }, [refresh]))
 
   const open = useCallback((file: string, view: "diff" | "file") => {
@@ -143,7 +161,7 @@ export default function SessionFilesScreen() {
       {loading && (mode !== "all" || entries.length === 0) ? (
         <View style={s.center}><ActivityIndicator size="large" color="#8b5cf6" /></View>
       ) : error ? (
-        <View style={s.center}><Text style={s.error}>{error}</Text><TouchableOpacity onPress={load}><Text style={s.retry}>{t("common.retry")}</Text></TouchableOpacity></View>
+        <View style={s.center}><Text style={s.error}>{error}</Text><TouchableOpacity onPress={() => void load()}><Text style={s.retry}>{t("common.retry")}</Text></TouchableOpacity></View>
       ) : mode === "all" ? (
         <FlatList
           data={entries.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()))}
