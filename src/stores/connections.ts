@@ -2,7 +2,8 @@ import { create } from "zustand"
 import * as SecureStore from "expo-secure-store"
 import * as Crypto from "expo-crypto"
 import type { ServerConnection, ConnectionType } from "../lib/types"
-import { createClient, type Client, type Project } from "../lib/sdk"
+import { createClient, probeServer, type Client, type Project } from "../lib/sdk"
+import type { ServerApi } from "../lib/api-detect"
 import { addBreadcrumb } from "../lib/sentry"
 import { AnalyticsEvent, classifyConnectionError, track, type ConnectionTestSource } from "../lib/analytics"
 import { buildAuth } from "../lib/auth"
@@ -38,6 +39,7 @@ let embeddedRoute: "zerotier" | "tailscale" | null = null
 interface ClientBase {
   baseUrl: string
   auth?: { username: string; password: string }
+  api?: ServerApi
 }
 
 interface ConnectionsState {
@@ -65,7 +67,7 @@ interface ConnectionsState {
     connection: ServerConnection,
     source: ConnectionTestSource,
     password?: string,
-  ) => Promise<{ ok: boolean; error?: string; loginUrl?: string }>
+  ) => Promise<{ ok: boolean; api?: ServerApi; serverVersion?: string; error?: string; loginUrl?: string }>
   updateConnection: (id: string, updates: Partial<ServerConnection>, password?: string) => Promise<void>
   refreshProject: () => Promise<void>
   // Create a one-off client pointing at a specific directory (for cross-project operations).
@@ -88,9 +90,10 @@ function buildClient(
   url: string,
   directory?: string,
   auth?: { username: string; password: string },
+  api?: ServerApi,
 ): { client: Client; base: ClientBase } {
-  const base: ClientBase = { baseUrl: url, auth }
-  const client = createClient({ baseUrl: url, directory, auth })
+  const base: ClientBase = { baseUrl: url, auth, api }
+  const client = createClient({ baseUrl: url, directory, auth, api })
   return { client, base }
 }
 
@@ -175,6 +178,51 @@ function stopEmbeddedRelay(route: "zerotier" | "tailscale"): Promise<unknown> {
   return route === "zerotier" ? embeddedZeroTier.stop() : embeddedTailscale.stop()
 }
 
+// Decide which transport a connection needs. A recorded probe is reused; a
+// connection saved before this existed (or saved while the server was down) is
+// probed once here and the answer is written back onto the stored record. When
+// the probe cannot classify the server we keep the previous behaviour (v2)
+// instead of refusing to load a connection the user can still see and edit.
+// `baseUrl` overrides the stored URL for VPN connections, whose real endpoint
+// is the app-local relay resolved by resolveConnectionRoute().
+async function resolveApi(
+  connection: ServerConnection,
+  auth?: { username: string; password: string },
+  baseUrl = connection.url,
+): Promise<{ api?: ServerApi; resolved: boolean }> {
+  if (connection.api) return { api: connection.api, resolved: false }
+  try {
+    const identity = await probeServer({ baseUrl, directory: connection.directory, auth })
+    connection.api = identity.api
+    connection.serverVersion = identity.version
+    return { api: identity.api, resolved: true }
+  } catch {
+    return { api: undefined, resolved: false }
+  }
+}
+
+// Fetch /project/current + /path AFTER the client is published to the store,
+// so the SSE stream (which keys off `client` appearing) is not serialized
+// behind two metadata requests it doesn't need (#189). `isCurrent` guards
+// against a stale response clobbering state after a server switch mid-fetch:
+// the metadata only lands if this client is still the active one.
+async function fetchMetadataBehind(
+  client: Client,
+  isCurrent: () => boolean,
+  apply: (project: Project | null, home: string | null, directory: string | null) => void,
+): Promise<void> {
+  try {
+    const [proj, paths] = await Promise.all([
+      client.project.current().catch(() => null),
+      client.path.get().catch(() => null),
+    ])
+    if (!isCurrent()) return
+    apply(proj, paths?.home ?? null, paths?.directory ?? null)
+  } catch {
+    // Server might be offline — metadata stays null, the client still works.
+  }
+}
+
 export const useConnections = create<ConnectionsState>((set, get) => ({
   connections: [],
   activeConnection: null,
@@ -210,44 +258,47 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
       // Create client for active connection
       let client: Client | null = null
       let base: ClientBase | null = null
-      let project: Project | null = null
-      let home: string | null = null
-      let directory: string | null = null
       if (active) {
         const password = await SecureStore.getItemAsync(`${PASSWORDS_PREFIX}${active.id}`)
         const auth = buildAuth(active.username, password)
-        // A ZeroTier profile must wait until its app-local libzt relay is ready.
+        // A ZeroTier/Tailscale profile must wait until its app-local relay is
+        // ready; refreshActiveRoute() below resolves it and probes the API.
         if (!active.zerotier && !active.tailscale) {
-          const built = buildClient(active.url, active.directory, auth)
+          // The resolveApi() probe stays BEFORE the publish: it chooses which
+          // client to build, so #189's split starts after the client exists.
+          const { api, resolved } = await resolveApi(active, auth)
+          const built = buildClient(active.url, active.directory, auth, api)
           client = built.client
           base = built.base
-          // Fetch current project info and server paths
-          try {
-            const [proj, paths] = await Promise.all([
-              client.project.current().catch(() => null),
-              client.path.get().catch(() => null),
-            ])
-            project = proj
-            home = paths?.home || null
-            directory = paths?.directory || null
-          } catch {
-            // Server might be offline
-          }
+          // Persist a probe that was only just discovered, so the next launch
+          // picks the same transport without probing again.
+          if (resolved) await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
         }
       }
 
+      // Publish the client immediately — the SSE stream starts off this, and
+      // must not wait on the metadata fetches below (#189).
       set({
         connections,
         activeConnection: active,
         client,
         clientBase: base,
-        currentProject: project,
-        serverHome: home,
-        serverDirectory: directory,
+        currentProject: null,
+        serverHome: null,
+        serverDirectory: null,
         recentDirectories,
         isLoading: false,
       })
       if (active) void get().refreshActiveRoute()
+
+      // Metadata fills in behind the publish, guarded so a stale response
+      // can't clobber state after a server switch mid-fetch.
+      if (active && client) {
+        const requestClient = client
+        void fetchMetadataBehind(requestClient, () => get().client === requestClient, (proj, home, directory) =>
+          set({ currentProject: proj, serverHome: home, serverDirectory: directory }),
+        )
+      }
     } catch (error) {
       set({ error: "Failed to load connections", isLoading: false })
     }
@@ -274,42 +325,46 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     let base = get().clientBase
     let activeConnection = get().activeConnection
 
-    let project = get().currentProject
-    let serverHome = get().serverHome
-    let serverDirectory = get().serverDirectory
-
     if (newConnection.active) {
       activeConnection = newConnection
       if (newConnection.zerotier || newConnection.tailscale) {
-        client = null
-        base = null
-        project = null
-        serverHome = null
-        serverDirectory = null
-      } else {
-        const auth = buildAuth(newConnection.username, password)
-        const built = buildClient(newConnection.url, newConnection.directory, auth)
-        client = built.client
-        base = built.base
-
-        // Fetch server metadata so loadSessions can use clientForDirectory(serverHome)
-        // immediately after the connection is added (same as setActiveConnection does).
-        try {
-          const [proj, paths] = await Promise.all([
-            client.project.current().catch(() => null),
-            client.path.get().catch(() => null),
-          ])
-          project = proj
-          serverHome = paths?.home || null
-          serverDirectory = paths?.directory || null
-        } catch {
-          // Server might be unreachable; proceed without metadata
-        }
+        set({
+          connections,
+          activeConnection,
+          client: null,
+          clientBase: null,
+          currentProject: null,
+          serverHome: null,
+          serverDirectory: null,
+        })
+        void get().refreshActiveRoute()
+        return
       }
+      const auth = buildAuth(newConnection.username, password)
+      const { api, resolved } = await resolveApi(newConnection, auth)
+      if (resolved) await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
+      const built = buildClient(newConnection.url, newConnection.directory, auth, api)
+      client = built.client
+      base = built.base
+
+      // Publish the client first so SSE can start; metadata fills in behind
+      // it (#189), guarded against a server switch mid-fetch.
+      set({ connections, activeConnection, client, clientBase: base, currentProject: null, serverHome: null, serverDirectory: null })
+      void fetchMetadataBehind(built.client, () => get().client === built.client, (proj, home, directory) =>
+        set({ currentProject: proj, serverHome: home, serverDirectory: directory }),
+      )
+      return
     }
 
-    set({ connections, activeConnection, client, clientBase: base, currentProject: project, serverHome, serverDirectory })
-    if (newConnection.active) void get().refreshActiveRoute()
+    set({
+      connections,
+      activeConnection,
+      client,
+      clientBase: base,
+      currentProject: get().currentProject,
+      serverHome: get().serverHome,
+      serverDirectory: get().serverDirectory,
+    })
   },
 
   removeConnection: async (id) => {
@@ -329,17 +384,35 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
         const password = await SecureStore.getItemAsync(`${PASSWORDS_PREFIX}${newActive.id}`)
         const auth = buildAuth(newActive.username, password)
-        const built = newActive.zerotier || newActive.tailscale ? null : buildClient(newActive.url, newActive.directory, auth)
-        set({
-          connections,
-          activeConnection: newActive,
-          client: built?.client || null,
-          clientBase: built?.base || null,
-          currentProject: null,
-          serverHome: null,
-          serverDirectory: null,
-        })
-        void get().refreshActiveRoute()
+        const auth = buildAuth(newActive.username, password)
+        if (newActive.zerotier || newActive.tailscale) {
+          set({
+            connections,
+            activeConnection: newActive,
+            client: null,
+            clientBase: null,
+            currentProject: null,
+            serverHome: null,
+            serverDirectory: null,
+          })
+          void get().refreshActiveRoute()
+        } else {
+          const { api, resolved } = await resolveApi(newActive, auth)
+          const built = buildClient(newActive.url, newActive.directory, auth, api)
+          if (resolved) await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
+          set({
+            connections,
+            activeConnection: newActive,
+            client: built.client,
+            clientBase: built.base,
+            currentProject: null,
+            serverHome: null,
+            serverDirectory: null,
+          })
+          void fetchMetadataBehind(built.client, () => get().client === built.client, (proj, home, directory) =>
+            set({ currentProject: proj, serverHome: home, serverDirectory: directory }),
+          )
+        }
       } else {
         set({
           connections,
@@ -370,56 +443,48 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     const active = connections.find((c) => c.id === id) || null
     let client: Client | null = null
     let base: ClientBase | null = null
-    let project: Project | null = null
-    let home: string | null = null
-    let directory: string | null = null
 
     if (active) {
       const password = await SecureStore.getItemAsync(`${PASSWORDS_PREFIX}${active.id}`)
       const auth = buildAuth(active.username, password)
+      // VPN profiles get their client from refreshActiveRoute() once the
+      // app-local relay is ready; probe the API there, not against the
+      // unreachable remote URL.
       if (!active.zerotier && !active.tailscale) {
-        const built = buildClient(active.url, active.directory, auth)
+        const { api } = await resolveApi(active, auth)
+        const built = buildClient(active.url, active.directory, auth, api)
         client = built.client
         base = built.base
-
-        try {
-          const [proj, paths] = await Promise.all([
-            client.project.current().catch(() => null),
-            client.path.get().catch(() => null),
-          ])
-          project = proj
-          home = paths?.home || null
-          directory = paths?.directory || null
-        } catch {
-          // Server might be offline
-        }
       }
-
       // Update last connected time
       active.lastConnected = Date.now()
       await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
     }
 
-    set({
-      connections,
-      activeConnection: active,
-      client,
-      clientBase: base,
-      currentProject: project,
-      serverHome: home,
-      serverDirectory: directory,
-    })
+    // Publish the client immediately so SSE can start; metadata fills in
+    // behind it (#189), guarded against a server switch mid-fetch.
+    set({ connections, activeConnection: active, client, clientBase: base, currentProject: null, serverHome: null, serverDirectory: null })
     if (active) void get().refreshActiveRoute()
     else {
       void embeddedZeroTier.stop()
       void embeddedTailscale.stop()
       embeddedRoute = null
     }
+    // Breadcrumb at publish time, not after the metadata fetch: the old
+    // placement fired only if both metadata fetches resolved and the stale
+    // guard passed, so a slow/offline server lost the breadcrumb entirely
+    // (LOW 6). hasProject is unknown at publish — report false.
     addBreadcrumb({
       category: "connection",
       message: active ? `active connection set: ${active.type}` : "active connection cleared",
-      data: { id: active?.id, type: active?.type, hasProject: Boolean(project) },
+      data: { id: active?.id, type: active?.type, hasProject: false },
     })
+    if (active && client) {
+      const requestClient = client
+      void fetchMetadataBehind(requestClient, () => get().client === requestClient, (proj, home, directory) => {
+        set({ currentProject: proj, serverHome: home, serverDirectory: directory })
+      })
+    }
   },
 
   testConnection: async (connection, source, password) => {
@@ -427,16 +492,24 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     let pendingTailscaleLogin = false
     try {
       const auth = buildAuth(connection.username, password)
+      // Resolve the VPN route first (when any): probing the remote URL before
+      // the app-local relay is up would always fail. Non-VPN connections pass
+      // through with their stored URL.
       const resolved = await resolveConnectionRoute(connection)
+      // Probe before anything else. Against a v1 server the v2 health route is not
+      // a route at all — it falls through to the web SPA and answers 200 with HTML,
+      // which used to read as "connected" and then failed on every real request.
+      const identity = await probeServer({ baseUrl: resolved.baseUrl, directory: connection.directory, auth })
       const client = createClient({
         baseUrl: resolved.baseUrl,
         directory: connection.directory,
         auth,
+        api: identity.api,
       })
 
       await client.global.health(CONNECTION_TEST_TIMEOUT_MS)
       track(AnalyticsEvent.ConnectionSucceeded, { source })
-      return { ok: true }
+      return { ok: true, api: identity.api, serverVersion: identity.version }
     } catch (error) {
       let message = error instanceof Error ? error.message : String(error)
       if (connection.zerotier) {
@@ -471,7 +544,18 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   },
 
   updateConnection: async (id, updates, password) => {
-    const connections = get().connections.map((c) => (c.id === id ? { ...c, ...updates } : c))
+    const connections = get().connections.map((c) => {
+      if (c.id !== id) return c
+      const merged = { ...c, ...updates }
+      // A different URL is a different server: drop the recorded probe so the
+      // next client build re-detects the transport instead of reusing the
+      // previous server's answer.
+      if (updates.url !== undefined && updates.url !== c.url) {
+        merged.api = undefined
+        merged.serverVersion = undefined
+      }
+      return merged
+    })
 
     await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
 
@@ -500,34 +584,23 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         void get().refreshActiveRoute()
         return
       }
-      const built = buildClient(active.url, active.directory, auth)
-      try {
-        const [project, paths] = await Promise.all([
-          built.client.project.current().catch(() => null),
-          built.client.path.get().catch(() => null),
-        ])
-        set({
-          connections,
-          activeConnection: active,
-          client: built.client,
-          clientBase: built.base,
-          currentProject: project,
-          serverHome: paths?.home || null,
-          serverDirectory: paths?.directory || null,
-        })
-        void get().refreshActiveRoute()
-      } catch {
-        set({
-          connections,
-          activeConnection: active,
-          client: built.client,
-          clientBase: built.base,
-          currentProject: null,
-          serverHome: null,
-          serverDirectory: null,
-        })
-        void get().refreshActiveRoute()
-      }
+      const { api, resolved } = await resolveApi(active, auth)
+      const built = buildClient(active.url, active.directory, auth, api)
+      if (resolved) await SecureStore.setItemAsync(CONNECTIONS_KEY, JSON.stringify(connections))
+      // Publish the rebuilt client immediately; metadata fills in behind it
+      // (#189), guarded against a server switch mid-fetch.
+      set({
+        connections,
+        activeConnection: active,
+        client: built.client,
+        clientBase: built.base,
+        currentProject: null,
+        serverHome: null,
+        serverDirectory: null,
+      })
+      void fetchMetadataBehind(built.client, () => get().client === built.client, (proj, home, directory) =>
+        set({ currentProject: proj, serverHome: home, serverDirectory: directory }),
+      )
     } else {
       set({ connections })
     }
@@ -551,7 +624,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     // Reuse current client if directory matches
     const active = get().activeConnection
     if (active?.directory === directory) return get().client
-    return createClient({ baseUrl: base.baseUrl, directory, auth: base.auth })
+    return createClient({ baseUrl: base.baseUrl, directory, auth: base.auth, api: base.api })
   },
 
   switchDirectory: async (directory) => {
@@ -634,7 +707,9 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
           return
         }
 
-        const built = buildClient(resolved.baseUrl, active.directory, auth)
+        const { api } = await resolveApi(active, auth, resolved.baseUrl)
+        if (generation !== routeGeneration || get().activeConnection?.id !== active.id) return
+        const built = buildClient(resolved.baseUrl, active.directory, auth, api)
         set({
           client: built.client,
           clientBase: built.base,

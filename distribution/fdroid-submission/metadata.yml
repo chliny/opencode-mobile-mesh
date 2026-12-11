@@ -41,14 +41,17 @@ Builds:
         node_modules/@react-native/gradle-plugin/react-native-gradle-plugin/src/main/kotlin/com/facebook/react/utils/JdkConfiguratorUtils.kt
         node_modules/expo-modules-core/android/ExpoModulesCorePlugin.gradle
       - printf '\nkotlin.jvm.target.validation.mode=warning\n' >> android/gradle.properties
+      - patch -p1 -d node_modules/@react-native/gradle-plugin < fdroid/react-native-dev-server-ip.patch
       - sed -i '/firebase/d' node_modules/expo-notifications/android/build.gradle
-      - cp -a fdroid/expo-notifications-patches/.
+      - cp -a fdroid/expo-notifications-patches/. 
         node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/
-      - rm -f
+      - rm -f 
         node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/RemoteMessageSerializer.java
         node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/model/triggers/FirebaseNotificationTrigger.kt
       - sed -i '/installreferrer/d' node_modules/expo-application/android/build.gradle
       - cp -a fdroid/expo-application-patches/. node_modules/expo-application/android/src/main/java/expo/modules/application/
+      - sed -i '/play:review/d; /play-services-base/d' node_modules/expo-store-review/android/build.gradle
+      - cp -a fdroid/expo-store-review-patches/. node_modules/expo-store-review/android/src/main/java/expo/modules/storereview/
     scanignore:
       - node_modules/expo-modules-autolinking/scripts/android/autolinking_implementation.gradle
       - node_modules/expo-modules-core/android/ExpoModulesCorePlugin.gradle
@@ -57,6 +60,7 @@ Builds:
       - node_modules/react-native-svg/android/build.gradle
       - node_modules/react-native/ReactAndroid/publish.gradle
       - node_modules/react-native/sdks/hermesc/linux64-bin
+      - node_modules/@react-native-async-storage/async-storage/android/build.gradle
     scandelete:
       - node_modules
     ndk: 27.1.12297006

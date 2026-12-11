@@ -48,6 +48,8 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withKeyboardInsets",
+      "./plugins/withAndroidMinSdk",
       "expo-secure-store",
       "expo-local-authentication",
       [
@@ -63,7 +65,7 @@
         {
           "photosPermission": "OpenCode Mobile (Mesh Edition) can attach images from your photo library to messages to your AI coding agent.",
           "cameraPermission": "OpenCode Mobile (Mesh Edition) can capture images with your camera and attach them to messages to your AI coding agent.",
-          "microphonePermission": false
+          "microphonePermission": "OpenCode Mobile (Mesh Edition) uses the microphone to capture your voice when using speech-to-text input."
         }
       ],
       [

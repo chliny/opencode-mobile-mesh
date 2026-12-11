@@ -184,13 +184,7 @@ Secrets required: `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` (configure the
 
 ### When to run CUA test
 
-**MANDATORY**: Run the CUA smoke test before any merge to `main` or release:
-1. Before merging a PR that touches `src/**`, `app/**`, or `scripts/android-cua-smoke.py`
-2. After creating a release tag — CI runs it automatically
-3. When debugging UI issues — run locally with `--include-xml` for richer context
-4. When validating a specific AI coding task — use `--e2e` or `--query`
-
-If the CUA test fails, do NOT merge or release until fixed.
+**NOT REQUIRED** (upstream owner order 2026-11-13, no credits to run it): the CUA smoke test is no longer required before merge or release. Upstream deleted `.github/workflows/cua-smoke.yml` (commit e8444931); this fork still keeps it, so it can be run locally for UI debugging.
 
 ## Secrets Management
 

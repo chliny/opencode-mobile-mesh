@@ -2,11 +2,12 @@ import { create } from "zustand"
 import * as SecureStore from "expo-secure-store"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { type Category, defaultPreferences } from "../lib/notifications"
-import { clampPageSize, clampProjectPageSize, clampSessionPageSize, normalizeStoredSettings } from "../lib/settings-merge"
+import { clampPageSize, clampProjectPageSize, clampSessionPageSize, mergeStoredSettings, normalizeStoredSettings, resolveChatDisplay, type ChatDisplayMode } from "../lib/settings-merge"
 import { setAppLocale } from "../lib/i18n/config"
 import { isLocalePreference, type LocalePreference } from "../lib/i18n/locale-resolve"
 import { loadMigratedSettings } from "../lib/settings-storage"
 import { log } from "../lib/logbuffer"
+import { AnalyticsEvent, track } from "../lib/analytics"
 
 export const SETTINGS_KEY = "opencode_settings"
 
@@ -17,8 +18,14 @@ interface Settings {
   keepAlive: boolean
   notifications: Record<Category, boolean>
   locale: LocalePreference
+  chatDisplayMode: ChatDisplayMode
+  chatDisplayHintSeen: boolean
+  showMessageTimestamps: boolean
 }
 
+// chatDisplayMode "compact" here serves the fresh-install path; the explicit
+// load() branch (resolveChatDisplay) overrides it to "full" for upgrading
+// installs — one DEFAULTS object cannot produce both defaults (issue #320).
 const DEFAULTS: Settings = {
   pageSize: 25,
   sessionPageSize: 10,
@@ -26,6 +33,9 @@ const DEFAULTS: Settings = {
   keepAlive: false,
   notifications: { ...defaultPreferences },
   locale: "system",
+  chatDisplayMode: "compact",
+  chatDisplayHintSeen: true,
+  showMessageTimestamps: false,
 }
 
 interface SettingsState extends Settings {
@@ -37,6 +47,9 @@ interface SettingsState extends Settings {
   setKeepAlive: (enabled: boolean) => Promise<void>
   setNotification: (category: Category, enabled: boolean) => Promise<void>
   setLocale: (locale: LocalePreference) => Promise<void>
+  setChatDisplayMode: (mode: ChatDisplayMode) => Promise<void>
+  dismissChatDisplayHint: () => Promise<void>
+  setShowMessageTimestamps: (show: boolean) => Promise<void>
 }
 
 function snapshot(get: () => SettingsState): Settings {
@@ -47,6 +60,9 @@ function snapshot(get: () => SettingsState): Settings {
     keepAlive: get().keepAlive,
     notifications: get().notifications,
     locale: get().locale,
+    chatDisplayMode: get().chatDisplayMode,
+    chatDisplayHintSeen: get().chatDisplayHintSeen,
+    showMessageTimestamps: get().showMessageTimestamps,
   }
 }
 
@@ -79,16 +95,29 @@ export const useSettings = create<SettingsState>((set, get) => ({
     if (loadPromise) return loadPromise
     loadPromise = (async () => {
       try {
+        // Migration-aware read (AsyncStorage current, SecureStore legacy).
         const settings = await loadMigratedSettings(settingsStorage)
         if (settings) {
-          set({ ...settings, loaded: true })
-          setAppLocale(settings.locale)
+          // Merge stored settings with defaults so new fields/categories get
+          // their default, then apply the chat display dual default (#320):
+          // fresh installs get Compact, upgrading installs keep Full with the
+          // one-time hint armed.
+          const merged = mergeStoredSettings(DEFAULTS, settings)
+          const resolved = resolveChatDisplay(settings)
+          merged.chatDisplayMode = resolved.chatDisplayMode
+          merged.chatDisplayHintSeen = resolved.chatDisplayHintSeen
+          set({ ...merged, loaded: true })
+          setAppLocale(merged.locale)
+          if (resolved.persistNow) await persist(merged)
           return
         }
       } catch (error) {
         log.warn("settings", "failed to load preferences", String(error))
       }
+      // No stored settings at all: fresh install -> Compact (DEFAULTS),
+      // persisted immediately so the choice is stable and visible in Settings.
       set({ loaded: true })
+      await persist(snapshot(get))
     })()
     return loadPromise
   },
@@ -136,5 +165,23 @@ export const useSettings = create<SettingsState>((set, get) => ({
     set(next)
     setAppLocale(locale) // applies immediately
     await enqueuePersist(next)
+  },
+
+  setChatDisplayMode: async (mode) => {
+    const from = get().chatDisplayMode
+    set({ chatDisplayMode: mode })
+    await persist({ ...snapshot(get), chatDisplayMode: mode })
+    if (from !== mode) track(AnalyticsEvent.ChatDisplayModeChanged, { from, to: mode })
+  },
+
+  dismissChatDisplayHint: async () => {
+    if (get().chatDisplayHintSeen) return
+    set({ chatDisplayHintSeen: true })
+    await persist({ ...snapshot(get), chatDisplayHintSeen: true })
+  },
+
+  setShowMessageTimestamps: async (showMessageTimestamps) => {
+    set({ showMessageTimestamps })
+    await persist({ ...snapshot(get), showMessageTimestamps })
   },
 }))

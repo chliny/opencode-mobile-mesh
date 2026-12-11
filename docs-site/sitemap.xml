@@ -4,11 +4,13 @@
     <loc>https://opencode.agentlabs.cc/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <lastmod>2026-11-14</lastmod>
   </url>
   <url>
     <loc>https://opencode.agentlabs.cc/download/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+    <lastmod>2026-11-14</lastmod>
   </url>
   <url>
     <loc>https://opencode.agentlabs.cc/guide/</loc>
@@ -47,7 +49,7 @@
     <loc>https://opencode.agentlabs.cc/opencode-on-phone/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
-    <lastmod>2026-06-08</lastmod>
+    <lastmod>2026-11-14</lastmod>
   </url>
   <url>
     <loc>https://opencode.agentlabs.cc/remote-access/</loc>
@@ -59,7 +61,7 @@
     <loc>https://opencode.agentlabs.cc/ios/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <lastmod>2026-06-08</lastmod>
+    <lastmod>2026-11-14</lastmod>
   </url>
   <url>
     <loc>https://opencode.agentlabs.cc/try-demo/</loc>

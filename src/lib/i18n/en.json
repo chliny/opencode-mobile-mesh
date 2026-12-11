@@ -13,7 +13,8 @@
     "next": "Next",
     "copy": "Copy",
     "copied": "Copied",
-    "done": "Done"
+    "done": "Done",
+    "close": "Close"
   },
   "settings": {
     "sections": {
@@ -22,7 +23,9 @@
       "connection": "Connection",
       "sessions": "Sessions",
       "privacy": "Privacy",
-      "about": "About"
+      "about": "About",
+      "chat": "Chat",
+      "display": "Display"
     },
     "security": {
       "biometricOpen": {
@@ -57,7 +60,7 @@
     "privacy": {
       "crashReporting": {
         "label": "Crash Reports & Usage Analytics",
-        "description": "Share anonymous crash reports (Sentry) and usage analytics (PostHog) to help improve OpenCode Mobile (Mesh Edition). Diagnostic reports you share are also delivered to our support inbox. No code or prompts are included."
+        "description": "Share anonymous crash reports (Sentry) and usage analytics (PostHog) to help improve OpenCode. Diagnostic reports you share are also delivered to our support inbox. No code or prompts are included."
       },
       "privacyPolicy": {
         "label": "Privacy Policy",
@@ -72,7 +75,7 @@
       },
       "docs": {
         "label": "Documentation",
-        "description": "Read setup and usage instructions"
+        "description": "Learn how to use OpenCode"
       }
     },
     "language": {
@@ -80,17 +83,46 @@
       "title": "Choose Language",
       "system": "System Default",
       "en": "English",
-      "zhHans": "Simplified Chinese"
+      "zhHans": "Simplified Chinese",
+      "ru": "Russian",
+      "ja": "Japanese"
     },
     "footer": {
-      "appName": "OpenCode Mobile (Mesh Edition)",
+      "appName": "OpenCode Mobile",
       "tagline": "Connect to your AI coding assistant from anywhere"
     },
     "alerts": {
       "privacyNotSavedTitle": "Privacy Setting Not Saved",
       "privacyNotSavedMessage": "Crash reporting is off for this session, but your choice could not be saved. Please try again.",
       "notificationsDisabledTitle": "Notifications Disabled",
-      "notificationsDisabledMessage": "Enable notifications for OpenCode Mobile (Mesh Edition) in your device settings to receive alerts."
+      "notificationsDisabledMessage": "Enable notifications for OpenCode in your device settings to receive alerts."
+    },
+    "chat": {
+      "display": {
+        "label": "Chat display",
+        "description": "How tool activity appears in sessions",
+        "footer": "Applies to all sessions. Session data is never changed — display only.",
+        "modes": {
+          "full": {
+            "label": "Full Activity",
+            "description": "Every tool call as its own card, as today"
+          },
+          "compact": {
+            "label": "Compact",
+            "description": "Tool calls grouped into one collapsible row"
+          },
+          "messages": {
+            "label": "Messages Only",
+            "description": "Only messages; activity behind one chip"
+          }
+        }
+      }
+    },
+    "display": {
+      "messageTimestamps": {
+        "label": "Message timestamps",
+        "description": "Show the date and time each message was sent"
+      }
     }
   },
   "session": {
@@ -99,18 +131,39 @@
       "auto": "Auto"
     },
     "commands": {
-      "fork": { "title": "Fork Session", "description": "Create a new session from a message" },
-      "undo": { "title": "Undo", "description": "Revert the last message" },
-      "redo": { "title": "Redo", "description": "Restore the last reverted message" },
-      "compact": { "title": "Compact Session", "description": "Summarize the session to reduce context size" },
-      "share": { "title": "Share Session", "description": "Create and copy a share URL" },
-      "unshare": { "title": "Unshare Session", "description": "Make this session private again" }
+      "fork": {
+        "title": "Fork Session",
+        "description": "Create a new session from a message"
+      },
+      "undo": {
+        "title": "Undo",
+        "description": "Revert the last message"
+      },
+      "redo": {
+        "title": "Redo",
+        "description": "Restore the last reverted message"
+      },
+      "compact": {
+        "title": "Compact Session",
+        "description": "Summarize the session to reduce context size"
+      },
+      "share": {
+        "title": "Share Session",
+        "description": "Create and copy a share URL"
+      },
+      "unshare": {
+        "title": "Unshare Session",
+        "description": "Make this session private again"
+      }
     },
     "banners": {
       "reconnecting": "Reconnecting… (attempt {{attempt}})",
       "connected": "Connected ✓",
       "reverted": "Message reverted — resend to confirm",
-      "undo": "Undo"
+      "undo": "Undo",
+      "lastError": "Last error: {{error}}",
+      "dismiss": "Dismiss",
+      "errorNextAction": "Check the server connection, then resend."
     },
     "empty": {
       "title": "Start a conversation",
@@ -135,7 +188,10 @@
       "replace": "Replace",
       "copyMessage": "Copy message",
       "selectText": "Select text",
-      "selectHint": "Long-press and drag the handles to select text, then use the system copy option."
+      "selectHint": "Long-press and drag the handles to select text, then use the system copy option.",
+      "copyAll": "Copy all",
+      "copy": "Copy",
+      "copied": "Copied"
     },
     "alerts": {
       "messageActionsTitle": "Message actions",
@@ -162,7 +218,7 @@
       "imageFailedTitle": "Image not attached",
       "imageFailedMessage": "One or more images could not be processed. Please try a different photo.",
       "speechErrorTitle": "Voice input failed",
-      "speechErrorMessage": "Could not use voice input. Please try again.",
+      "speechErrorMessage": "Could not use voice input. Check your microphone permission and try again.",
       "speechErrorPermission": "Microphone access is denied. Allow OpenCode Mobile (Mesh Edition) to use the microphone in system settings and try again.",
       "speechErrorNetwork": "Voice recognition encountered a network error. Check your connection and try again.",
       "speechErrorService": "The system speech recognition service is unavailable or does not have permission to use the microphone. Enable a speech recognition service, allow it to use the microphone, and try again.",
@@ -181,13 +237,59 @@
       "shareFailedMessage": "Could not create a share URL.",
       "unshareTitle": "Unshare session",
       "unshareSuccessMessage": "The session is private again."
-    }
+    },
+    "displayHint": {
+      "message": "New: chat display modes — Tool activity can now fold into one row, so long tasks stay readable. Your current view stays Full until you switch.",
+      "tryCompact": "Try Compact",
+      "keepFull": "Keep Full"
+    },
+    "nav": {
+      "previous": "Previous",
+      "next": "Next",
+      "latest": "Latest",
+      "previousLabel": "Previous message",
+      "nextLabel": "Next message",
+      "latestLabel": "Latest message",
+      "counter": "{{current}} / {{total}}",
+      "counterLabel": "Message {{current}} of {{total}}"
+    },
+    "sheet": {
+      "thinking": "Thinking",
+      "tool": "Tool",
+      "input": "Input",
+      "result": "Result",
+      "error": "Error",
+      "file": "File"
+    },
+    "partTruncated": "Truncated — original {{size}}. The middle of this content was not loaded.",
+    "partTruncatedCopy": "Truncated — original {{size}}. The middle of this content was not loaded.",
+    "partStub": "Not loaded — original {{size}}.",
+    "loadFull": "Load full",
+    "loadPart": "Load part",
+    "imageTooLarge": "Image too large to show ({{size}})",
+    "historyLimitServer": "Older history can't be loaded — the server window is too large.",
+    "historyLimitRows": "Older history was trimmed to keep the app responsive.",
+    "revertTooLarge": "This message is too large to edit — it was not fully loaded.",
+    "showMore": "Show more",
+    "toolOutputTruncated": "Output truncated — original {{size}}.",
+    "partsDropped": "{{count}} parts of this message were not loaded.",
+    "couldntLoadPart": "Couldn't load this part. It may no longer be available.",
+    "sheetTruncated": "Truncated — the rest of this message was not loaded."
   },
   "files": {
     "title": "Files",
     "fileTitle": "File",
-    "tabs": { "git": "Git Changes", "turn": "Previous Turn Changes", "branch": "Branch Changes", "all": "All Files" },
-    "status": { "modified": "Modified", "added": "Added", "deleted": "Deleted" },
+    "tabs": {
+      "git": "Git Changes",
+      "turn": "Previous Turn Changes",
+      "branch": "Branch Changes",
+      "all": "All Files"
+    },
+    "status": {
+      "modified": "Modified",
+      "added": "Added",
+      "deleted": "Deleted"
+    },
     "filter": "Filter files...",
     "searching": "Searching files...",
     "empty": "No files here",
@@ -208,7 +310,8 @@
         "local": "Local",
         "tunnel": "Tunnel",
         "zerotier": "ZeroTier",
-        "tailscale": "Tailscale"
+        "tailscale": "Tailscale",
+        "cloud": "Cloud"
       },
       "name": "Name",
       "namePlaceholder": "My Server",
@@ -279,7 +382,10 @@
         "helpProtocolMiddle": " for local and Tailscale addresses unless TLS is configured, then use ",
         "helpProtocolSuffix": ".",
         "helpRunningPrefix": "Make sure OpenCode is running:",
-        "advancedLink": "Advanced options (tunnels, cloud, auth)"
+        "advancedLink": "Advanced options (tunnels, cloud, auth)",
+        "connectCardTitle": "OpenCode Connect",
+        "connectCardBadge": "Coming Soon",
+        "connectCardDesc": "Bridge your phone to your opencode server — no tunnel setup, no firewall config. One-tap connect from anywhere."
       },
       "advanced": {
         "backToQuick": "Simple mode",
@@ -294,6 +400,16 @@
       "alerts": {
         "enterIp": "Please enter your computer's IP address",
         "connectionFailedMessage": "{{summary}}\n\nTarget: {{target}}\nError: {{error}}"
+      },
+      "waitlist": {
+        "successText": "You're on the list — we'll email you when OpenCode Connect is ready.",
+        "joinButton": "Join Waitlist",
+        "alertTitle": "Join Waitlist",
+        "queuedText": "Saved on this device — we'll finish signing you up as soon as you're back online. You don't have to do anything.",
+        "emailUsLink": "Still not working? Email us instead",
+        "emailUsButton": "Email us",
+        "queueFailedMessage": "We couldn't reach the signup service or save your request on this device. You can email us instead and we'll add you by hand.",
+        "noMailAppMessage": "No email app is available. Please email support@agentlabs.cc with subject \"OpenCode Connect Waitlist\"."
       }
     },
     "edit": {
@@ -375,13 +491,14 @@
     },
     "empty": {
       "noConnectionTitle": "No Connection",
-      "noConnectionSubtitle": "Connect to a computer running opencode serve on your local network, through Tailscale, or with the built-in ZeroTier connection.",
+      "noConnectionSubtitle": "Connect to a computer running opencode serve on your network or via Tailscale to get started.",
       "addConnectionButton": "Add Connection",
       "tryDemoButton": "Try a demo (no server needed)",
       "authFailedTitle": "Authentication Failed",
       "authFailedSubtitle": "{{name}} rejected your credentials. Check the username and password to reconnect.",
       "checkCredentialsButton": "Check Credentials",
-      "noSessions": "No sessions yet"
+      "noSessions": "No sessions yet",
+      "setupGuideLink": "How to set up a server"
     },
     "newSessionModal": {
       "title": "New Session",
@@ -393,7 +510,8 @@
       "browseFoldersHint": "Explore the server's filesystem",
       "enterPathLabel": "Enter Path Manually",
       "createInButton": "Create in {{dir}}",
-      "createSessionButton": "Create Session"
+      "createSessionButton": "Create Session",
+      "chooseDifferentDirectory": "Choose a different directory"
     },
     "renameModal": {
       "title": "Rename Session"
@@ -434,7 +552,7 @@
     "tryAgainButton": "Try Again"
   },
   "telemetryConsent": {
-    "title": "Help improve OpenCode Mobile (Mesh Edition)?",
+    "title": "Help improve OpenCode?",
     "body": "Share anonymous crash reports and usage analytics to help us find and fix bugs faster. Diagnostic reports you share are also delivered to our support inbox. No code, prompts, or server addresses are ever included.",
     "bullets": {
       "deviceInfo": "Device model, OS version, app version",
@@ -451,7 +569,7 @@
     "footnote": "You can change this at any time in Settings → Privacy."
   },
   "authGate": {
-    "title": "OpenCode Mobile (Mesh Edition) Locked",
+    "title": "OpenCode Locked",
     "subtitle": "Authenticate to access your sessions",
     "unlockButton": "Unlock"
   },
@@ -533,7 +651,7 @@
       "noUsageData": "No usage data yet",
       "loading": "Loading...",
       "loadAllMessages": "Load all messages",
-      "jumpToBeginning": "Jump to beginning",
+      "jumpToBeginning": "Jump to oldest loaded",
       "pills": {
         "in": "In",
         "out": "Out",
@@ -541,22 +659,54 @@
         "cacheRead": "Cache R",
         "cacheWrite": "Cache W"
       },
-        "meta": {
-          "branch": "Branch",
-          "localRepository": "Local repository",
-          "created": "Created",
-          "updated": "Updated",
-          "messages": "Messages",
-          "changes": "Changes",
-          "shared": "Shared",
-          "yes": "Yes"
-        },
+      "meta": {
+        "branch": "Branch",
+        "localRepository": "Local repository",
+        "created": "Created",
+        "updated": "Updated",
+        "messages": "Messages",
+        "changes": "Changes",
+        "shared": "Shared",
+        "yes": "Yes"
+      },
       "time": {
         "justNow": "just now",
         "minutesAgo": "{{count}}m ago",
         "hoursAgo": "{{count}}h ago",
         "daysAgo": "{{count}}d ago"
-      }
+      },
+      "loadOlderMessages": "Load older messages"
+    },
+    "activityGroup": {
+      "actionOne": "1 action",
+      "actions": "{{count}} actions",
+      "actionsSoFar": "{{count}} actions so far",
+      "editOne": "1 edit",
+      "edits": "{{count}} edits",
+      "commandOne": "1 command",
+      "commands": "{{count}} commands",
+      "readOne": "1 read",
+      "reads": "{{count}} reads",
+      "thinking": "thinking",
+      "failed": "{{count}} failed",
+      "moreFailures": "+{{count}} more",
+      "failureExit": "{{title}} — exit code {{code}}",
+      "failedTitle": "{{title}} failed",
+      "tapToExpand": "Tap to expand",
+      "working": "Working…",
+      "showMore": "Show more",
+      "showMoreTools": "Show more tool calls ({{count}} more)"
+    },
+    "subagents": {
+      "title": "Subagents",
+      "running": "Running",
+      "done": "Done",
+      "idle": "Idle",
+      "failed": "Failed",
+      "none": "No subagents yet",
+      "loadError": "Couldn't load subagents",
+      "retry": "Retry",
+      "summary": "{{count}} subagents · {{detail}}"
     }
   },
   "demo": {
@@ -564,13 +714,19 @@
     "banner": "Demo — sample conversation, no server connected",
     "ctaTitle": "Like what you see?",
     "ctaSubtitle": "This was a scripted demo. Connect your own opencode server to do this for real.",
-    "connectButton": "Connect your own server"
+    "connectButton": "Connect your own server",
+    "setupGuideLink": "How to set up a server",
+    "hostedCtaLink": "No server? Join the OpenCode Connect waitlist — hosted, no setup"
   },
   "update": {
     "available": "Update available",
     "body": "Version {{version}} is out. You're on {{current}}.",
     "action": "Get it",
     "dismiss": "Not now",
-    "upToDate": "Up to date"
+    "upToDate": "Up to date",
+    "playAvailable": "New version rolling out",
+    "playBody": "Version {{version}} is rolling out in stages. Play will offer it when it reaches your account. You're on {{current}}.",
+    "playAction": "Check Play",
+    "playRollingOut": "rolling out in stages"
   }
 }
