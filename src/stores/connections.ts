@@ -110,6 +110,9 @@ async function resolveConnectionRoute(
       remotePort: target.port,
       hostname: connection.tailscale.hostname,
     })
+    // Track the engine as soon as it starts, not only when the route becomes
+    // ready: a needs_login/config error still leaves the native node running.
+    embeddedRoute = "tailscale"
     if (result.state === "needs_login" && result.loginUrl) {
       throw new Error(`Tailscale login required: ${result.loginUrl}`)
     }
@@ -132,6 +135,9 @@ async function resolveConnectionRoute(
     planetId: connection.zerotier!.planet?.id,
     forceRestart,
   })
+  // Same as Tailscale: the native node is already up before the state checks,
+  // so a pending/error state must still be tracked (and stopped later).
+  embeddedRoute = "zerotier"
   if (result.state === "waiting_for_configuration") {
     throw new Error(
       i18n.t("connection.zerotier.configurationPending", {
@@ -160,6 +166,13 @@ async function resolveConnectionRoute(
     throw new Error(result.error || "Embedded ZeroTier did not become ready")
   }
   return { baseUrl: relayBaseUrl(result.baseUrl, target), route: "zerotier" }
+}
+
+// Stop the embedded engine that is actually running and clear the tracker, so
+// a later refresh neither waits on nor skips the wrong technology.
+function stopEmbeddedRelay(route: "zerotier" | "tailscale"): Promise<unknown> {
+  embeddedRoute = null
+  return route === "zerotier" ? embeddedZeroTier.stop() : embeddedTailscale.stop()
 }
 
 export const useConnections = create<ConnectionsState>((set, get) => ({
@@ -339,6 +352,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         })
         void embeddedZeroTier.stop()
         void embeddedTailscale.stop()
+        embeddedRoute = null
       }
     } else {
       set({ connections })
@@ -399,6 +413,7 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     else {
       void embeddedZeroTier.stop()
       void embeddedTailscale.stop()
+      embeddedRoute = null
     }
     addBreadcrumb({
       category: "connection",
@@ -594,13 +609,11 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         // Only stop the other embedded engine when changing technologies.
         // Stopping an inactive tsnet instance can block long-background
         // ZeroTier recovery for seconds, even though its relay is unrelated.
-        const stopOtherRelay = active.zerotier && embeddedRoute === "tailscale"
-          ? embeddedTailscale.stop()
-          : active.tailscale && embeddedRoute === "zerotier"
-            ? embeddedZeroTier.stop()
-            : !active.zerotier && !active.tailscale && embeddedRoute
-              ? Promise.all([embeddedZeroTier.stop(), embeddedTailscale.stop()]).then(() => undefined)
-              : Promise.resolve()
+        // `embeddedRoute` is maintained by resolveConnectionRoute/stop(), so it
+        // is null whenever no embedded engine is running.
+        const target: "zerotier" | "tailscale" | null = active.zerotier ? "zerotier" : active.tailscale ? "tailscale" : null
+        const stale = embeddedRoute !== null && embeddedRoute !== target ? embeddedRoute : null
+        const stopOtherRelay = stale ? stopEmbeddedRelay(stale) : Promise.resolve()
         const [password] = await Promise.all([
           SecureStore.getItemAsync(`${PASSWORDS_PREFIX}${active.id}`),
           stopOtherRelay,
@@ -616,14 +629,12 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
         if (generation !== routeGeneration || get().activeConnection?.id !== active.id) return
 
         if (get().clientBase?.baseUrl === resolved.baseUrl) {
-          embeddedRoute = resolved.route === "lan" ? null : resolved.route
           set({ routeStatus: resolved.route, routeError: null })
           log.info("route", "refresh reused transport", resolved.route)
           return
         }
 
         const built = buildClient(resolved.baseUrl, active.directory, auth)
-        embeddedRoute = resolved.route === "lan" ? null : resolved.route
         set({
           client: built.client,
           clientBase: built.base,
