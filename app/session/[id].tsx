@@ -58,7 +58,7 @@ import { activeMention, insertMention } from "../../src/lib/file-review"
 import { childSessionTitle } from "../../src/lib/subagent"
 import { extractPromptFromParts } from "../../src/lib/prompt-from-parts"
 import type { FileEntry, Message, PromptFileReference } from "../../src/lib/sdk"
-import { cacheDiffs, cacheVcsDiffs, getCachedDiffs, getCachedVcsDiffs } from "../../src/lib/session-file-cache"
+import { cacheDiffs, cacheVcsDiffs, getCachedVcsDiffs } from "../../src/lib/session-file-cache"
 import { turnDiffsFromMessages, turnSummaryRecorded } from "../../src/lib/review-diffs"
 import { isCompactionMessage } from "../../src/lib/message-kind"
 
@@ -221,10 +221,9 @@ export default function SessionScreen() {
             cacheDiffs(dir, sessionID, "turn", turn)
           }
           if (!active || useSessions.getState().sending[sessionID]) return
-          const git = getCachedVcsDiffs(dir, "git")
-          if (git) {
-            cacheDiffs(dir, sessionID, "git", git)
-          } else {
+          // Warm the shared per-directory VCS cache only; the review screens
+          // read it directly and no longer keep a per-session copy.
+          if (!getCachedVcsDiffs(dir, "git")) {
             try {
               const value = await sessionClient.vcs.diff({ mode: "git", context: 10 })
               if (active) {
@@ -235,10 +234,7 @@ export default function SessionScreen() {
             }
           }
           if (!active || useSessions.getState().sending[sessionID]) return
-          const branch = getCachedVcsDiffs(dir, "branch")
-          if (branch) {
-            cacheDiffs(dir, sessionID, "branch", branch)
-          } else {
+          if (!getCachedVcsDiffs(dir, "branch")) {
             try {
               const value = await sessionClient.vcs.diff({ mode: "branch", context: 10 })
               if (active) {

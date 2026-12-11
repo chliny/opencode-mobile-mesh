@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { DiffLineRow, type SharedDiffLine } from "../src/components/files/DiffRenderer"
 import { FullScreenDiffReview } from "../src/components/files/FullScreenDiffReview"
 import { diffHunkStarts, parseUnifiedPatch } from "../src/lib/file-review"
+import type { FileDiff } from "../src/lib/sdk"
 import { turnDiffsFromMessages, turnSummaryRecorded } from "../src/lib/review-diffs"
 import { useConnections } from "../src/stores/connections"
 import { useSessions } from "../src/stores/sessions"
@@ -83,7 +84,7 @@ export default function SessionFileScreen() {
     const request = async () => {
       if (mode === "diff") {
         const diffSource: "git" | "branch" = source === "branch" ? "branch" : "git"
-        let diffs = source === "turn" ? getCachedDiffs(directory, id, "turn") : undefined
+        let diffs: FileDiff[] | undefined
         if (source === "turn") {
           // /session/:id/diff returns [] without a messageID — derive from the
           // live transcript's last user message (upstream's source of truth).
@@ -96,7 +97,7 @@ export default function SessionFileScreen() {
             diffs = turnDiffsFromMessages(infos) ?? []
             if (diffs.length > 0 || turnSummaryRecorded(infos)) cacheDiffs(directory, id, "turn", diffs)
           }
-        } else if (!diffs) {
+        } else {
           diffs = getCachedVcsDiffs(directory, diffSource)
           if (!diffs) {
             diffs = await api.vcs.diff({ mode: diffSource, context: 10 })
