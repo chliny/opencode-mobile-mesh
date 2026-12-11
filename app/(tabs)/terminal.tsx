@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import type { NativeSyntheticEvent, TextInputChangeEventData } from "react-native"
 import { Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from "react-native"
 import { useFocusEffect } from "expo-router"
 import { Ionicons } from "@expo/vector-icons"
@@ -168,6 +169,15 @@ export default function TerminalScreen() {
     if (ctrl) setCtrl(false)
   }
 
+  const handleInputChange = (event: NativeSyntheticEvent<TextInputChangeEventData>) => {
+    // Android can deliver the same onChange twice (and IMEs can echo a stale
+    // value). Compare against the value we already applied instead of trusting
+    // `eventCount`, which resets whenever the native input is recreated and
+    // would then swallow every later keystroke.
+    if (event.nativeEvent.text === inputValue.current) return
+    sendInput(event.nativeEvent.text)
+  }
+
   const shortcut = (value: string) => {
     send(value)
     inputRef.current?.focus()
@@ -230,7 +240,7 @@ export default function TerminalScreen() {
                 </View>
               </ScrollView>
             </Pressable>
-          <TextInput ref={inputRef} value={input} onChangeText={sendInput} onSubmitEditing={sendLine} blurOnSubmit={false} style={styles.hiddenInput} autoCapitalize="none" autoCorrect={false} caretHidden />
+          <TextInput ref={inputRef} value={input} onChange={handleInputChange} onSubmitEditing={sendLine} blurOnSubmit={false} style={styles.hiddenInput} autoCapitalize="none" autoCorrect={false} caretHidden />
           <View onLayout={(event) => setShortcutHeight(event.nativeEvent.layout.height)} style={[styles.shortcuts, { height: 40 }, isDark && styles.shortcutsDark]}>
             <Pressable onPress={() => shortcut("\u001b[D")} style={styles.shortcut}><Text style={styles.shortcutText}>←</Text></Pressable>
             <Pressable onPress={() => shortcut("\u001b[C")} style={styles.shortcut}><Text style={styles.shortcutText}>→</Text></Pressable>
