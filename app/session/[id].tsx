@@ -29,7 +29,6 @@ import { useTranslation } from "react-i18next"
 import * as ImagePicker from "expo-image-picker"
 import * as ImageManipulator from "expo-image-manipulator"
 import * as Clipboard from "expo-clipboard"
-import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated"
 import type BottomSheet from "@gorhom/bottom-sheet"
 import {
   MessageBubble,
@@ -194,10 +193,6 @@ export default function SessionScreen() {
   const [mentionLoading, setMentionLoading] = useState(false)
   const [selectedMentions, setSelectedMentions] = useState<string[]>([])
   const [showInfo, setShowInfo] = useState(false)
-  const keyboard = useAnimatedKeyboard()
-  const keyboardStyle = useAnimatedStyle(() => ({
-    paddingBottom: Platform.OS === "android" ? keyboard.height.value : 0,
-  }))
 
   // Chat display mode (issue #320): the mode is a global setting; group
   // expansion lives here in a set keyed by message id so it survives
@@ -2084,7 +2079,7 @@ export default function SessionScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={keyboardVerticalOffset(Platform.OS, insets.top)}
       >
-        <Animated.View style={[s.container, keyboardStyle]}>
+        <View style={s.container}>
         {/* Session info pulldown */}
         {transcriptBound && (
           <SessionInfo
@@ -2541,7 +2536,7 @@ export default function SessionScreen() {
             </View>
           </View>
         )}
-        </Animated.View>
+        </View>
       </KeyboardAvoidingView>
 
       {/* Model picker bottom sheet */}

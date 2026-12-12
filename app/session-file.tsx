@@ -11,6 +11,7 @@ import { turnDiffsFromMessages, turnSummaryRecorded } from "../src/lib/review-di
 import { useConnections } from "../src/stores/connections"
 import { useSessions } from "../src/stores/sessions"
 import { cacheDiffs, cacheVcsDiffs, getCachedDiffs, getCachedVcsDiffs } from "../src/lib/session-file-cache"
+import { jsKeyboardPaddingApplies } from "../src/lib/keyboard-offset"
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated"
 
 interface DisplayLine extends SharedDiffLine {
@@ -30,8 +31,11 @@ export default function SessionFileScreen() {
   const { client, clientForDirectory } = useConnections()
   const api = useMemo(() => clientForDirectory(directory) ?? client, [clientForDirectory, directory, client])
   const keyboard = useAnimatedKeyboard()
+  // Below API 35 the app owns the IME inset; on Android 15+ MainActivity's
+  // native IME-insets listener already pads the root view, so applying the JS
+  // padding there too would move the composer by twice the keyboard height.
   const keyboardStyle = useAnimatedStyle(() => ({
-    paddingBottom: Platform.OS === "android" ? keyboard.height.value : 0,
+    paddingBottom: jsKeyboardPaddingApplies(Platform.OS, Platform.Version) ? keyboard.height.value : 0,
   }))
   const [lines, setLines] = useState<DisplayLine[]>([])
   const [loading, setLoading] = useState(true)

@@ -29,6 +29,7 @@ import { parseUrl } from "../../src/lib/diagnostics-classify"
 import { buildAuth } from "../../src/lib/auth"
 import { AnalyticsEvent, track } from "../../src/lib/analytics"
 import { clearConnectionDraft, getConnectionDraft, setConnectionDraft } from "../../src/lib/connection-drafts"
+import { jsKeyboardPaddingApplies } from "../../src/lib/keyboard-offset"
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated"
 
 // react-native-webview@13.17 types the component as WebView<P = undefined>,
@@ -52,8 +53,11 @@ export default function AddConnectionScreen() {
 
   const { addConnection, testConnection } = useConnections()
   const keyboard = useAnimatedKeyboard()
+  // Below API 35 the app owns the IME inset; on Android 15+ MainActivity's
+  // native IME-insets listener already pads the root view, so applying the JS
+  // padding there too would move the composer by twice the keyboard height.
   const keyboardStyle = useAnimatedStyle(() => ({
-    paddingBottom: Platform.OS === "android" ? keyboard.height.value : 0,
+    paddingBottom: jsKeyboardPaddingApplies(Platform.OS, Platform.Version) ? keyboard.height.value : 0,
   }))
 
   const draft = getConnectionDraft(ADD_DRAFT_KEY)
