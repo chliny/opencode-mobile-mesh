@@ -196,7 +196,7 @@ planet files and build requirements: [docs/embedded-zerotier.md](docs/embedded-z
 
 ## Project Status
 
-**Current version: v1.1.0 (Mesh Edition)**
+**Current version: v1.2.0 (Mesh Edition)**
 
 | Feature | Status |
 |---|---|

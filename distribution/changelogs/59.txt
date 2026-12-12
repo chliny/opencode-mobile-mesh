@@ -1,0 +1,8 @@
+v1.2.0 - Upstream v2 server merge and large-chat stability
+
+- Merges upstream OpenCode: v2 server support, compact chat modes, message timestamps and preserved long prompts.
+- Byte-bound retention keeps huge chat parts smooth and prevents out-of-memory crashes.
+- Progressive SSE streaming replaces the Expo fetch transport for more reliable live updates.
+- Terminal improvements: landscape layout, keyboard handling, wrapped output and wide characters.
+- Network reliability: ZeroTier/Tailscale reconnect, relay lifecycle and background recovery fixes.
+- Rebrands the Android package to me.chliny.opencode.mesh.

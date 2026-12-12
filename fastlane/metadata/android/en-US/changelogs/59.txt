@@ -1,0 +1,7 @@
+v1.2.0 — Upstream v2 server merge and large-chat stability
+
+• Merged upstream OpenCode: v2 server support, compact chat modes, timestamps, long prompts.
+• Huge chats stay smooth with byte-bounded retention.
+• More reliable live updates via progressive SSE streaming.
+• Terminal: landscape layout, keyboard, wrapped output.
+• ZeroTier/Tailscale reconnect fixes.

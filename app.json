@@ -2,7 +2,7 @@
   "expo": {
     "name": "OpenCode Mobile (Mesh Edition)",
     "slug": "opencode-mobile",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "default",
     "scheme": "opencode",
     "userInterfaceStyle": "automatic",
@@ -35,7 +35,7 @@
     },
     "android": {
       "package": "me.chliny.opencode.mesh",
-      "versionCode": 44,
+      "versionCode": 59,
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
