@@ -7,6 +7,7 @@ import { addBreadcrumb } from "../lib/sentry"
 import { AnalyticsEvent, track } from "../lib/analytics"
 import { extractPromptFromParts, isRevertTooLarge, type PromptFromParts } from "../lib/prompt-from-parts"
 import { buildReferenceParts } from "../lib/file-review"
+import { resolveDirectory } from "../lib/directory-path"
 import {
   compareMessages,
   enforceBudget,
@@ -510,14 +511,18 @@ export const useSessions = create<SessionsState>((set, get) => ({
 
   createSession: async (title, directory) => {
     const connState = useConnections.getState()
-    const client = directory ? (connState.clientForDirectory(directory) ?? connState.client) : connState.client
+    // A stored relative directory (older builds accepted one) makes the v2
+    // server reject session creation with "Path is not absolute": resolve it
+    // against the server home before choosing the client and location.
+    const dir = resolveDirectory(directory ?? connState.activeConnection?.directory, connState.serverHome) ?? undefined
+    const client = dir ? (connState.clientForDirectory(dir) ?? connState.client) : connState.client
     if (!client) {
       set({ error: "No active connection" })
       return null
     }
 
     try {
-      const created = await client.session.create({ title, ...(directory ? { directory } : {}) })
+      const created = await client.session.create({ title, ...(dir ? { directory: dir } : {}) })
       // Don't optimistically add to sessions list — let loadSessions() handle it
       // to avoid duplicate key errors from race conditions
       set({

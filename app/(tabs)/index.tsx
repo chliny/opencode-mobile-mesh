@@ -29,6 +29,7 @@ import { groupByDirectory } from "../../src/lib/session-grouping"
 import { sessionPage } from "../../src/lib/session-list"
 import { UpdateBanner } from "../../src/components/UpdateBanner"
 import { nameOf } from "../../src/lib/path-utils"
+import { resolveDirectory } from "../../src/lib/directory-path"
 import { useSettings } from "../../src/stores/settings"
 
 function formatTime(timestamp: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
@@ -492,13 +493,15 @@ export default function SessionsScreen() {
 
     try {
       // If a custom directory is specified, use a one-off client for that directory
-      // so we don't mutate the connection's default project
-      if (dir && dir.trim()) {
-        const dirClient = clientForDirectory(dir.trim())
+      // so we don't mutate the connection's default project. Resolve first: a
+      // relative path is rejected by the v2 server ("Path is not absolute").
+      const target = dir && dir.trim() ? resolveDirectory(dir, serverHome) : null
+      if (target) {
+        const dirClient = clientForDirectory(target)
         if (!dirClient) return
         try {
-          const session = await dirClient.session.create({ directory: dir.trim() })
-          addRecentDirectory(dir.trim())
+          const session = await dirClient.session.create({ directory: target })
+          addRecentDirectory(target)
           setShowNewSession(false)
           setCustomDir("")
           if (session) {

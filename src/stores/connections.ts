@@ -7,7 +7,7 @@ import type { ServerApi } from "../lib/api-detect"
 import { addBreadcrumb } from "../lib/sentry"
 import { AnalyticsEvent, classifyConnectionError, track, type ConnectionTestSource } from "../lib/analytics"
 import { buildAuth } from "../lib/auth"
-import { stripTrailingSlash } from "../lib/path-utils"
+import { resolveDirectory } from "../lib/directory-path"
 import { embeddedZeroTier } from "@opencode-ai/zerotier"
 import { embeddedTailscale } from "@opencode-ai/tailscale"
 import { parseZeroTierTarget, relayBaseUrl } from "../lib/zerotier-routing"
@@ -620,10 +620,14 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   clientForDirectory: (directory) => {
     const base = get().clientBase
     if (!base) return null
-    // Reuse current client if directory matches
+    // Resolve against the server home: a relative directory reaching the v2
+    // server as a location makes session creation fail ("Path is not
+    // absolute"). When it cannot be resolved, fall back to the active client
+    // instead of building one rooted at a bad path.
+    const resolved = directory === undefined ? undefined : resolveDirectory(directory, get().serverHome)
     const active = get().activeConnection
-    if (active?.directory === directory) return get().client
-    return createClient({ baseUrl: base.baseUrl, directory, auth: base.auth, api: base.api })
+    if (active?.directory === resolved || (directory !== undefined && resolved === null)) return get().client
+    return createClient({ baseUrl: base.baseUrl, directory: resolved ?? undefined, auth: base.auth, api: base.api })
   },
 
   switchDirectory: async (directory) => {
@@ -631,9 +635,12 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
     if (!active) return
     // Update connection directory and recreate client. Normalize trailing
     // slashes so "/home/user" and "/home/user/" don't diverge (recent-dir
-    // duplicates + a mismatched "current directory" highlight).
-    const trimmed = directory?.trim()
-    const dir = trimmed ? stripTrailingSlash(trimmed) : undefined
+    // duplicates + a mismatched "current directory" highlight), and resolve
+    // "~"/relative input against the server home: the v2 server rejects a
+    // relative location ("Path is not absolute") on session creation.
+    const dir = resolveDirectory(directory, get().serverHome) ?? undefined
+    const clearing = !directory?.trim()
+    if (!clearing && !dir) return
 
     // Validate the target before persisting it. An invalid directory must not
     // replace the last known-good directory in the connection settings.
@@ -649,12 +656,13 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   },
 
   addRecentDirectory: async (directory) => {
+    // Only absolute directories are useful: a relative entry would poison the
+    // next switchDirectory/create with a location the server rejects.
+    const absolute = resolveDirectory(directory, get().serverHome)
+    if (!absolute) return
     const current = get().recentDirectories
-    // Normalize trailing slashes so the same dir entered as ".../x" and
-    // ".../x/" dedups to one recent-list entry instead of two.
-    directory = stripTrailingSlash(directory.trim())
     // Move to front, dedup, cap at MAX
-    const updated = [directory, ...current.filter((d) => d !== directory)].slice(0, MAX_RECENT_DIRS)
+    const updated = [absolute, ...current.filter((d) => d !== absolute)].slice(0, MAX_RECENT_DIRS)
     set({ recentDirectories: updated })
     await SecureStore.setItemAsync(RECENT_DIRS_KEY, JSON.stringify(updated))
   },
